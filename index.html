@@ -1,0 +1,70 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><title>Synth Fun • R1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#ffa579;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#ff6425;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
+</style>
+<main><header>synth fun <small id=count></small></header><input type=search placeholder="Find a song or artist" aria-label="Search this playlist"><section></section><div hidden id=now><div id=yt></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div></main>
+<script>
+const tracks=[
+['QLrRIo26tLY','California Soul (Diplo Remix)','Marlena Shaw'],
+['YKjZI0x4VCQ','The Brazilianaire','Cujo'],
+['48EniszezzE','Temporary Love','The Brinks'],
+['Sq_nUivDaLw','Everything You Wanted','Clubfeet'],
+['go7-ks2S9sI','Pieces','Tanlines'],
+['vsEWZzDJgSU','Silhouette','Goldroom'],
+['XIKnTvUbEDs','Up Again','Chad Valley'],
+['fUQ299JlgTA','Karaköy','Brazilian Girls'],
+['yTKQsfVBi3k','Easy (Music From The Motion Picture Baby Driver)','Sky Ferreira'],
+['tCdc_6Xgxmc','Divine','Jamie Antonelli'],
+['5XYlKWM1bgA','HyperParadise (Flume Remix)','Hermitude'],
+['1l0olN_5J_s','Snow on The Bluff','Evening Elephants'],
+['r28A4GeApjc','Hush Fires','Evening Elephants'],
+['hHq_36dAzFw','Outta Habit','Evening Elephants'],
+['p00v9ZFhWJM','On Melancholy Hill','Gorillaz']];
+const q=s=>document.querySelector(s),list=q('section'),input=q('input'),now=q('#now'),toggle=q('#toggle');
+let rows,i=0,player;
+function render(){
+ rows=tracks.filter(t=>t.slice(1).join(' ').toLowerCase().includes(input.value.trim().toLowerCase()));
+ q('#count').textContent=rows.length+' / 15';
+ list.replaceChildren();
+ rows.forEach(([id,name,artist],j)=>{
+ const btn=document.createElement('button');
+ btn.innerHTML='<small>'+String(tracks.findIndex(t=>t[0]===id)+1).padStart(2,'0')+'</small><span><b></b><em></em></span>▶';
+ btn.querySelector('b').textContent=name;btn.querySelector('em').textContent=artist;
+ btn.className=j===i?'active':'';btn.onclick=()=>openTrack(j);list.append(btn)});
+ if(!rows.length)list.innerHTML='<p>No matches in this playlist.</p>';
+ list.children[i]?.scrollIntoView({block:'nearest'});
+}
+function view(play){now.hidden=!play;for(const el of [list,input,q('header')])el.hidden=play}
+function openTrack(j){
+ if(!rows.length)return;
+ i=(j+rows.length)%rows.length;input.blur();
+ if(location.protocol==='file:'){
+  render();window.open('https://music.youtube.com/watch?v='+rows[i][0]+'&list=PLHgLw6adGScc','_blank','noopener');return
+ }
+ view(true);
+ toggle.textContent="Play";const id=rows[i][0];
+ if(player?.loadVideoById){player.loadVideoById(id);return}
+ const frame=document.createElement('iframe');frame.id='yt';frame.title='YouTube player';
+ frame.allow='autoplay; encrypted-media; fullscreen';frame.referrerPolicy='strict-origin-when-cross-origin';
+ frame.src='https://www.youtube-nocookie.com/embed/'+id+'?playsinline=1&enablejsapi=1&autoplay=1&origin='+encodeURIComponent(location.origin);
+ q('#yt').replaceWith(frame);bindPlayer()
+}
+function bindPlayer(){
+ if(now.hidden||!window.YT?.Player)return;
+ player=new YT.Player('yt',{events:{onStateChange:e=>{
+ toggle.textContent=e.data===1?'Pause':'Play';
+ if(e.data===0&&!now.hidden&&i+1<rows.length)openTrack(i+1)
+ },onError:e=>toggle.textContent='Err '+e.data}})
+}
+window.onYouTubeIframeAPIReady=bindPlayer;
+function step(d){if(!rows.length)return;if(!now.hidden)return openTrack(i+d);i=(i+d+rows.length)%rows.length;render()}
+input.oninput=()=>{i=0;render()};
+q('#back').onclick=()=>{player?.destroy?.();player=null;const slot=document.createElement('div');slot.id='yt';q('#yt')?.remove();now.prepend(slot);view(false);toggle.textContent='Play';render()};
+q('#next').onclick=()=>step(1);q('#prev').onclick=()=>step(-1);
+toggle.onclick=()=>player?.getPlayerState?.()===1?player.pauseVideo():player?.playVideo?.();
+const select=()=>now.hidden?openTrack(i):toggle.click();
+addEventListener('scrollDown',()=>step(1));addEventListener('scrollUp',()=>step(-1));
+let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(t-sideAt<250)return;sideAt=t;select()});
+addEventListener('keydown',e=>{const fn={ArrowDown:()=>step(1),ArrowUp:()=>step(-1),Enter:select,Escape:()=>{if(!now.hidden)q('#back').click()}}[e.key];if(fn){e.preventDefault();fn()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)player?.pauseVideo?.()});render()
+</script><script async src="https://www.youtube.com/iframe_api"></script></html>

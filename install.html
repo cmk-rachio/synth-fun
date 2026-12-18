@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Synth Fun</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #171719; color: #fff; font-family: system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; }
+  h1 { font-size: 22px; font-weight: 800; letter-spacing: -1px; margin-bottom: 6px; }
+  p { font-size: 13px; color: #bbb; margin-bottom: 24px; text-align: center; }
+  #qr { margin-bottom: 16px; }
+  .url { font: 11px monospace; color: #888; word-break: break-all; text-align: center; max-width: 320px; }
+  .warn { color: #ffa579; margin-top: 12px; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Synth Fun</h1>
+<p>Scan with your rabbit r1 to install.</p>
+<div id="qr"></div>
+<div class="url" id="url-label"></div>
+<div class="warn" id="warn" hidden>Set the hosted address in creation.json first (url), then reload this page.</div>
+<script src="https://unpkg.com/qr-code-styling@1.6.0/lib/qr-code-styling.js"></script>
+<script>
+  // creation.json holds the metadata the r1 reads from the QR code.
+  // Before sharing: host the folder over HTTPS, put that address in creation.json "url", reload.
+  fetch('./creation.json').then(r => r.json()).then(function (meta) {
+    var url = meta.url || '';
+    document.getElementById('url-label').textContent = url;
+    var placeholder = !url || url.indexOf('REPLACE') !== -1;
+    document.getElementById('warn').hidden = !placeholder;
+    if (placeholder) return;
+    var qrData = JSON.stringify({
+      title: meta.title || 'Synth Fun',
+      url: url,
+      description: meta.description || '',
+      iconUrl: meta.iconUrl || '',
+      themeColor: meta.themeColor || '#FE5000'
+    });
+    new QRCodeStyling({
+      width: 240, height: 240, type: 'svg', data: qrData,
+      image: meta.iconUrl || undefined,
+      dotsOptions: { color: '#171719', type: 'rounded' },
+      backgroundOptions: { color: '#ffffff' },
+      cornersSquareOptions: { type: 'extra-rounded' }
+    }).append(document.getElementById('qr'));
+  }).catch(function () {
+    document.getElementById('warn').hidden = false;
+    document.getElementById('warn').textContent = 'creation.json could not be read. Serve this folder over HTTP(S) to generate the QR code.';
+  });
+</script>
+</body>
+</html>
