@@ -1,13 +1,20 @@
-# Synth Fun — R1 Creation (prepared, not yet hosted or installed)
+# Synth Fun — R1 Creation
+
+Hosted (GitHub Pages): https://cmk-rachio.github.io/synth-fun/?v=1
+Repo: https://github.com/cmk-rachio/synth-fun
+Install QR page: https://cmk-rachio.github.io/synth-fun/install.html
 
 Files:
-- `index.html` — the creation itself (single file, works as a static page).
+- `index.html` — the creation itself (single file, static page).
 - `creation.json` — card metadata for the install QR code (title, url, description, iconUrl, themeColor).
-- `install.html` — install page that turns `creation.json` into a scannable QR code for the r1. Needs the hosted HTTPS URL in `creation.json` first.
-
-Not hosted yet. After hosting, set `url` in `creation.json` to the hosted address (with `?v=1` for cache busting), open `install.html`, scan the QR on the r1.
+- `install.html` — install page that turns `creation.json` into a scannable QR code for the r1.
+- `install-qr.png` — rendered QR code (same payload as install.html).
 
 Changes from the source file:
 - viewport set to the r1 screen: `width=240, initial-scale=1.0, user-scalable=no`
-- `sideClick` debounced 250ms (r1 sends two sideClick events ~50ms apart on a double press)
+- `sideClick` debounced 250ms (the r1 sends two sideClick events ~50ms apart on a double press)
 - everything else unchanged: 15-track list, search, YouTube iframe player, YT.Player loadVideoById, Next/Prev/Play, keyboard fallbacks.
+
+Notes:
+- Playlist id `PLHgLw6adGScc` in the source resolves on YouTube to a playlist titled "synth fun" with 15 videos whose IDs match all 15 tracks. Left as-is.
+- Track 1, "California Soul (Diplo Remix)" (QLrRIo26tLY), returned YouTube embed error 150 ("video unavailable") in a local test; track 2 played normally. Left as-is.
