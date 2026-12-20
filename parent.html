@@ -2,11 +2,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0 auto;background:#0d131c;color:#f5f8ff;font:16px/1.45 system-ui;max-width:540px;padding:30px 20px 80px}small{color:#80bcff;font-weight:700;letter-spacing:.12em}h1{font-size:29px;line-height:1.13;margin:10px 0 16px}p{color:#b9cade}button,label,input{font:inherit;border-radius:12px;border:none}button{background:#80bcff;color:#07101a;font-weight:700;padding:14px;width:100%;cursor:pointer}button:disabled{opacity:.58}label{display:flex;gap:14px;padding:14px;margin:6px 0;background:#1a2534;align-items:center;overflow-wrap:anywhere}label:has(:checked){outline:2px solid #80bcff}input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#80bcff}input[type=search]{width:100%;padding:12px;background:#24354a;color:white}#send{position:sticky;bottom:12px;margin-top:12px}#note{color:#a6d3ff} [hidden]{display:none}
 </style>
-<main><small>SYNTH AUTO / PARENT · B24</small><h1>Choose playlists</h1>
+<main><small>SYNTH AUTO / PARENT · B36</small><h1>Choose playlists</h1>
 <p id=note role=status>Open Parent → Manage playlists on the Rabbit and scan the code.</p>
 <button id=login hidden>Connect YouTube</button>
 <div id=pick hidden><input type=search id=filter placeholder="Find a playlist" aria-label="Find a playlist"><label><input type=checkbox checked id=include>Include song lists for faster browsing</label><div id=options></div><button id=send disabled>Send to Rabbit</button></div>
-<p id=info>Only playlists you own are listed. Private lists may not play on the Rabbit. Song lists are saved for 28 days. Send again to refresh them, or uncheck the box for a live link. Google access is read-only. Selected playlists include titles, artists and IDs, never audio. If direct delivery stalls, PeerJS carries the encrypted selection.</p>
+<p id=info>Song imports omit videos YouTube marks as blocked for embedding. Your original playlists stay unchanged. Only playlists you own are listed. Private lists may not play on the Rabbit. Song lists are saved for 28 days. Send again to refresh them, or uncheck the box for a live link. Google access is read-only. Selected playlists include titles, artists and IDs, never audio. If direct delivery stalls, PeerJS carries the encrypted selection.</p>
 </main>
 <script src="pair/peer.js"></script><script src="pair/channel.js"></script>
 <script>
@@ -82,7 +82,42 @@ function connect(){
 }
 // Fetch only the checked playlists, in API pages. Keep the token on the phone.
 let readToken='';
+// Check only selected videos on the phone. Unknown status is not a rejection.
+let checkSummary='';
+async function checkEmbeds(result){
+ const ids=[...new Set(result.flatMap(item=>(item.songs||[]).map(song=>song[0])))];
+ const blocked=new Set();
+ let partial=false;
+ for(let start=0;start<ids.length;start+=50){
+  if(finished)throw Error();
+  const batch=ids.slice(start,start+50);
+  note('Checking playback · '+Math.min(start+50,ids.length)+' / '+ids.length);
+  const args=new URLSearchParams({part:'status',id:batch.join(','),fields:'items(id,status(embeddable))'});
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
+  try{
+   const r=await fetch('https://www.googleapis.com/youtube/v3/videos?'+args,{headers:{Authorization:'Bearer '+readToken},cache:'no-store',credentials:'omit',redirect:'error',signal:ctl.signal});
+   if(!r.ok)throw Error();
+   const page=await r.json(),checked=new Set();
+   for(const video of page.items||[]){
+    if(!batch.includes(video.id)||typeof video.status?.embeddable!=='boolean')continue;
+    checked.add(video.id);
+    if(!video.status.embeddable)blocked.add(video.id)
+   }
+   if(checked.size<batch.length)partial=true
+  }catch{partial=true;break}finally{clearTimeout(timer)}
+ }
+ if(finished)throw Error();
+ let omitted=0;
+ for(const item of result){
+  if(!item.songs)continue;
+  const kept=item.songs.filter(song=>!blocked.has(song[0]));
+  if(!kept.length)throw Error('blocked:'+item.name);
+  omitted+=item.songs.length-kept.length;item.songs=kept
+ }
+ checkSummary=(omitted?' Blocked entries omitted: '+omitted+'.':'')+(partial?' Some entries could not be checked and were kept.':'')
+}
 async function getSelection(){
+ checkSummary='';
  const result=[];
  for(const {id,name} of selected.values()){
   const item={id,name};result.push(item);
@@ -108,6 +143,7 @@ async function getSelection(){
   }while(pageToken);
   if(songs.length)item.songs=songs
  }
+ if(el('include').checked)await checkEmbeds(result);
  return result
 }
 async function pack(items){
@@ -147,6 +183,7 @@ async function transfer(){
  try{
   let packets;
   try{packets=await pack(await getSelection())}catch(e){
+   if(e.message?.startsWith('blocked:'))return fail('All songs in '+e.message.slice(8)+' are blocked for embedding. Deselect that playlist to continue.');
    return fail(e.message==='large'?'Send fewer playlists at once.':'Could not read songs. Retry or uncheck Include song lists.')
   }
   note('Connecting to the Rabbit…');
@@ -155,7 +192,7 @@ async function transfer(){
   const active=()=>!finished&&sending&&peer===current;
   waiting=setTimeout(timeout,16000);
   const receipt=async data=>{
-   try{if(await channel.read(data)==='received'&&active())end('Received. Tap Approve on the Rabbit to finish.')}catch{}
+   try{if(await channel.read(data)==='received'&&active())end('Received. Tap Approve on the Rabbit to finish.'+checkSummary)}catch{}
   };
   current.on('connection',reply=>{
    if(!active()||reply.peer!==channel.id)return;
