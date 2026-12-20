@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B8"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B9"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -33,8 +33,14 @@ header{gap:4px}header small,header button{flex:none}
 #compare #pick button{text-align:center;font-size:20px}
 #compare small{font:11px system-ui}
 #compare button,#compare a{min-height:34px}
+#searchRow:not([hidden]){display:flex;gap:5px;padding:0 8px 6px}#searchRow input{margin:0;min-width:0;flex:1;font-size:13px}#mic{width:36px;height:36px;background:#163753;color:#99ccff;padding:6px}
+#hint{padding:3px 8px 7px;text-align:center}
+#speechState{letter-spacing:.4px}
+#msg.volume{background:linear-gradient(to right,#174b82 var(--level),#111a26 var(--level))}
+#msg.volume:before{color:white;font-weight:700}
+#panel #cap{padding:0;margin:6px 0;width:100%;accent-color:#439aff}
 </style>
-<main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><input type=search placeholder="Find a song or artist" aria-label="Search this playlist"><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p>What should we play?</p><small>VOICE PREVIEW</small></div></main>
+<main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><small id=hint hidden role=status></small><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p>What should we play?</p><small id=speechState>Ready</small></div></main>
 <script>
 const tracks=[
 ['QLrRIo26tLY','California Soul (Diplo Remix)','Marlena Shaw'],
@@ -55,7 +61,7 @@ const tracks=[
 const q=s=>document.querySelector(s),list=q('section'),input=q('input'),now=q('#now'),toggle=q('#toggle');
 let rows,i=0,player;
 function render(){
- rows=tracks.filter(t=>t.slice(1).join(' ').toLowerCase().includes(input.value.trim().toLowerCase()));
+ rows=tracks.filter((t,j)=>norm(t[1]+' '+t[2]+' '+albums[j]).includes(norm(input.value)));
  q('#count').textContent=rows.length+' / 15';
  list.replaceChildren();
  rows.forEach(([id,name,artist],j)=>{
@@ -69,8 +75,9 @@ function render(){
 const panel=q('#panel'), msg=q('#msg'),surface=q('#surface');
 let epoch=0,skipTimer,watchdog,ready=false,mode='',digits='',first='',lockTimer;
 function screen(which){
+ q('#hint').hidden=true;
  const status=q('#lastStatus');if(status)status.hidden=which!=='list';
- for(const el of [list,input,q('header')])el.hidden=which!=='list';
+ for(const el of [list,q('#searchRow'),q('header')])el.hidden=which!=='list';
  now.hidden=which!=='play';panel.hidden=which!=='parent';
 }
 const pinKey='synth-parent-v2';
@@ -117,6 +124,7 @@ function unavailable(){
  panel.querySelector('button').onclick=closePanel
 }
 q('#parent').onclick=()=>{
+ finishVoice('',true);
  screen('parent');
  try{
  if(!crypto.subtle) return unavailable();
@@ -146,20 +154,147 @@ function editName(){
  };
  panel.scrollTop=0;field.focus();
 }
-function endGreeting(){
- if(!holding)return;
- holding=false;ignoreUntil=Date.now()+400;clearTimeout(holdTimer);
- q('#greeting').hidden=true;msg.classList.remove('greet')
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+function pref(key,fallback){
+ try{const s=localStorage.getItem('synth9-'+key);if(s!==null&&/^\d+$/.test(s))return Math.min(100,Number(s))}catch{}
+ return fallback
 }
-addEventListener('longPressStart',()=>{
- if(holding||!panel.hidden||document.hidden)return;
- holding=true;
- if(now.hidden)q('#greeting').hidden=false;
- else{msg.dataset.greeting=q('#hello').textContent;msg.classList.add('greet')}
- holdTimer=setTimeout(endGreeting,10000)
-});
-addEventListener('longPressEnd',endGreeting);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)endGreeting()});
+function savePref(key,value){try{localStorage.setItem('synth9-'+key,String(value))}catch{}}
+let limit=pref('limit',100),level=pref('level',null),voiceOn=!!pref('voice',0);
+let transient,voice=null,duck=null;
+function setLevel(v){
+ if(!ready||!player?.setVolume)return;
+ player.setVolume(Math.max(0,Math.min(limit,v)))
+}
+function readLevel(){
+ const v=ready?player?.getVolume?.():null;
+ return Number.isFinite(v)?v:(level??50)
+}
+function restoreTitle(){
+ clearTimeout(transient);msg.classList?.remove('greet','volume')
+}
+function flash(text,ms=1700,bar=false){
+ restoreTitle();
+ msg.dataset.greeting=text;msg.classList.add('greet');
+ if(bar){msg.style.setProperty('--level',level+'%');msg.classList.add('volume')}
+ if(ms)transient=setTimeout(restoreTitle,ms)
+}
+function wheel(d){
+ if(now.hidden||!panel.hidden)return step(-d,'Wheel');
+ if(holding||voice||toggle.disabled)return;
+ if(!ready||!player?.setVolume)return flash('Waiting for player');
+ const base=level??readLevel();
+ level=Math.max(0,Math.min(limit,base+5*d));
+ setLevel(level);savePref('level',level);
+ if(d>0&&level>0&&player.isMuted?.())player.unMute?.();
+ flash('Volume '+level+'%'+(level===limit&&limit<100?' · limit':''),1500,true)
+}
+function soundMenu(){
+ mode='sound';arm();
+ panel.innerHTML='<b>Volume limit · <output id="capText"></output></b><input id="cap" aria-label="Player volume limit" type="range" min="0" max="100" step="5"><p id="engine"></p><button id="voiceSwitch"></button><p>Browser speech may send audio to its provider. This app saves no recordings or transcripts.</p><button id="soundDone" class="hot">Done</button>';
+ panel.scrollTop=0;
+ const cap=q('#cap'),sw=q('#voiceSwitch');
+ cap.value=limit;q('#capText').textContent=limit+'%';
+ cap.oninput=()=>{
+  arm();limit=Number(cap.value);savePref('limit',limit);q('#capText').textContent=limit+'%';
+  if(level!==null&&level>limit){level=limit;savePref('level',level)}
+ };
+ q('#engine').textContent=Speech?'Hold the side button to request music.':'Speech unavailable here. Use search.';
+ sw.hidden=!Speech;
+ function update(){q('#mic').hidden=!Speech||!voiceOn;sw.textContent='Voice requests · '+(voiceOn?'On':'Off')}
+ sw.onclick=()=>{arm();voiceOn=!voiceOn;savePref('voice',+voiceOn);update()};
+ update();q('#soundDone').onclick=closePanel
+}
+const albums=['Verve Remixed 4','Adventures in Foam','Temporary Love','Heirs & Graces','Highlights','West of the West','Imaginary Music',"Let's Make Love",'Baby Driver','Divine','Flume Deluxe Edition','Snow on the Bluff','Hush Fires','Wholeheartedly Terribly Sweet','Plastic Beach'];
+function norm(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim().replace(/\bgorillas\b/g,'gorillaz').replace(/\bfour\b/g,'4')}
+function matchRequest(s){
+ const query=norm(s).replace(/^(please )?(play |find |put on )?/,'').replace(/ please$/,'');
+ const kind=query.match(/^(?:the )?(song|album|artist|playlist) /)?.[1];
+ const term=query.replace(/^(?:the )?(?:song|album|artist|playlist) /,'').replace(/^(?:songs |music |something )?by /,'');
+ if(!term)return [];
+ const all=['synth fun','synth fun playlist','my playlist','my mix','synth auto'];
+ if(nickname)all.push(norm(nickname+'’s mix'));
+ if(all.includes(term))return tracks.slice();
+ if(kind==='playlist')return [];
+ const scored=tracks.map((t,j)=>{
+  const title=norm(t[1].split(' (')[0]),artist=norm(t[2]);
+  const fields={song:[title,norm(t[1]),title+' by '+artist],artist:[artist],album:[norm(albums[j])]};
+  const keys=kind?fields[kind]:Object.values(fields).flat();
+  return keys.includes(term)?2:term.length>=3&&keys.some(k=>(' '+k+' ').includes(' '+term+' '))?1:0
+ });
+ const best=Math.max(...scored);
+ return tracks.filter((_,j)=>best&&scored[j]===best)
+}
+function playRequest(text){
+ const found=matchRequest(text);
+ if(!found.length)return feedback('No match in this mix');
+ const choices=found.length>1&&found.length<tracks.length&&!found.every(t=>t[2]===found[0][2]);
+ if(choices)return feedback('Try a full song title');
+ // Keep the playlist after a single selection. Artist requests queue matching songs.
+ if(!now.hidden&&ready&&!nativeQueue&&rows.length===tracks.length&&found.length===1){
+  return openTrack(tracks.indexOf(found[0]))
+ }
+ if(!now.hidden)reset();
+ nativeQueue=false;toggle.disabled=false;
+ input.value=found.length>1&&found.length<tracks.length?found[0][2]:'';
+ i=input.value?0:tracks.indexOf(found[0]);render();openTrack(i)
+}
+function feedback(text){
+ if(!now.hidden)return flash(text,2600);
+ const hint=q('#hint');hint.hidden=false;hint.textContent=text;
+ clearTimeout(hint.timer);hint.timer=setTimeout(()=>hint.hidden=true,3200)
+}
+function promptVoice(text){
+ if(now.hidden){q('#greeting').hidden=false;q('#speechState').textContent=text}
+ else flash(q('#hello').textContent+' '+text,0)
+}
+function finishVoice(error='',cancel=false){
+ const v=voice;if(!v)return;
+ voice=null;holding=false;ignoreUntil=Date.now()+400;clearTimeout(holdTimer);
+ q('#greeting').hidden=true;restoreTitle();
+ if(cancel||error)try{v.rec?.abort()}catch{}
+ if(duck!==null&&v.player===player&&ready)setLevel(duck);
+ duck=null;
+ if(cancel||document.hidden)return;
+ if(error||!v.text)return feedback(error||'No speech heard');
+ playRequest(v.text)
+}
+function releaseVoice(){
+ if(!holding||!voice)return;
+ holding=false;ignoreUntil=Date.now()+400;clearTimeout(holdTimer);
+ const v=voice;
+ if(v.error||v.done)return finishVoice(v.error);
+ promptVoice('Matching…');
+ holdTimer=setTimeout(()=>finishVoice('Speech timed out'),4000);
+ try{v.rec.stop()}catch{finishVoice('Try again')}
+}
+function startVoice(tap=false){
+ if(voice||!panel.hidden||document.hidden)return;
+ holding=true;const v=voice={text:'',player,tap};
+ q('#hint').hidden=true;
+ holdTimer=setTimeout(releaseVoice,10000);
+ if(!Speech||!voiceOn){
+  v.error=Speech?'Parent → Sound & voice':'Voice unavailable · use search';
+  promptVoice(v.error);return
+ }
+ if(ready&&player?.setVolume){duck=readLevel();setLevel(Math.min(duck,8))}
+ promptVoice('Starting…');
+ try{
+  const r=v.rec=new Speech();r.lang='en-US';r.continuous=false;r.interimResults=false;
+  r.onstart=()=>{if(voice===v&&holding)promptVoice('Listening…')};
+  r.onresult=e=>{if(voice!==v)return;v.text=e.results[0][0].transcript;
+   if(holding&&!tap)promptVoice('Release to play');else finishVoice()};
+  r.onerror=e=>{if(voice!==v)return;finishVoice(({'not-allowed':'Mic permission denied','service-not-allowed':'Speech service blocked','audio-capture':'Mic unavailable','no-speech':'No speech heard',network:'Speech network error'})[e.error]||'Speech unavailable')};
+  r.onend=()=>{if(voice!==v)return;v.done=true;if(!holding||tap)finishVoice()};
+  r.start()
+ }catch{finishVoice('Speech unavailable')}
+}
+q('#mic').hidden=!Speech||!voiceOn;
+q('#mic').onclick=()=>startVoice(true);
+q('#greeting').onclick=()=>finishVoice('',true);
+addEventListener('longPressStart',()=>startVoice(false));
+addEventListener('longPressEnd',()=>{if(!voice?.tap)releaseVoice()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)finishVoice('',true)});
 const logKey='synth-b6-events';
 let historyLines=[];
 try{
@@ -207,10 +342,11 @@ function compare(){
 }
 function menu(){
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button id=sound>Sound &amp; voice</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
+ q('#sound').onclick=soundMenu;
  q('#playLog').onclick=showLog;
  q('#personalize').onclick=editName;
  q('#change').onclick=()=>{mode='new';keypad('Set new PIN')};q('#done').onclick=closePanel
@@ -246,7 +382,7 @@ async function stayAwake(){
 function markPlaying(){
  if(!playing){
   playing=true;lockState='requesting';
-  heartbeat=setInterval(()=>{note(lastEvent);if(lockState==='released')stayAwake()},10000);
+  heartbeat=setInterval(()=>{if(readLevel()>limit)setLevel(limit);note(lastEvent);if(lockState==='released')stayAwake()},10000);
  }
  note('Playing');stayAwake()
 }
@@ -257,7 +393,7 @@ try{
   status.style.cssText='font:11px system-ui;padding:4px;color:#a7d4ff;margin:0 6px 4px';
   status.textContent='Last: '+last+' ×';
   status.onclick=()=>{status.remove();try{localStorage.removeItem(lastKey)}catch{}};
-  input.before(status);
+  q('#searchRow').before(status);
   status.id='lastStatus'
  }
 }catch{}
@@ -265,6 +401,7 @@ addEventListener('pagehide',()=>{if(playing)stopAwake('Page left')});
 addEventListener('error',e=>{if(e.message&&playing)note('Script error')});
 function label(s){msg.textContent=s}
 function reset(){
+ finishVoice("",true);restoreTitle();
  stopAwake("List");started=0;try{localStorage.removeItem(lastKey)}catch{}
  epoch++;clearTimeout(skipTimer);clearTimeout(watchdog);ready=false;
  player?.destroy?.();player=null;surface.innerHTML='<div id="mount"></div>';toggle.textContent='Play'
@@ -292,7 +429,7 @@ function bindPlayer(){
  events:{
  onReady:e=>{
   if(token!==epoch)return;
-  ready=true;clearTimeout(watchdog);label(rows[i][1]);
+  ready=true;if(level!==null||limit<100)setLevel(level??readLevel());clearTimeout(watchdog);label(rows[i][1]);
   if(nativeQueue){
    trace('B playlist');
    e.target.loadPlaylist({listType:'playlist',list:playlistId,index:i,startSeconds:0})
@@ -315,7 +452,11 @@ function bindPlayer(){
   toggle.textContent=e.data===1?'Pause':'Play';
   if(e.data===1){
    if(document.hidden){stopAwake('Hidden');e.target.pauseVideo()}
-   else markPlaying()
+   else{
+    if(duck!==null)setLevel(Math.min(duck,8));
+    else if(readLevel()>limit)setLevel(limit);
+    markPlaying()
+   }
   }else if(e.data===2)stopAwake(document.hidden?'Hidden':'Paused')
   else if(e.data===0)stopAwake('Ended')
   else if(e.data===3)note('Buffering')
@@ -339,7 +480,7 @@ function bindPlayer(){
 window.onYouTubeIframeAPIReady=bindPlayer;
 function step(d,source='Key'){
  if(mode==='compare'&&!panel.hidden)return pickTest(d);
- if(holding||!panel.hidden||!rows.length)return;
+ if(voice||holding||!panel.hidden||!rows.length)return;
  if(now.hidden){i=(i+d+rows.length)%rows.length;render();return}
  if(toggle.disabled)return;
  if(!ready){trace(source+' pending');return openTrack(i+d)}
@@ -354,10 +495,10 @@ function step(d,source='Key'){
 input.oninput=()=>{i=0;render()};
 q('#back').onclick=()=>{nativeQueue=false;toggle.disabled=false;reset();screen('list');render()};
 q('#next').onclick=()=>step(1,'Tap');q('#prev').onclick=()=>step(-1,'Tap');
-toggle.onclick=()=>{if(toggle.disabled)return;if(!ready)return openTrack(i);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
+toggle.onclick=()=>{if(toggle.disabled)return;if(!ready)return openTrack(i);finishVoice('',true);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
 function select(){if(panel.hidden)now.hidden?openTrack(i):toggle.click()}
-addEventListener('scrollDown',()=>step(1,'Wheel'));addEventListener('scrollUp',()=>step(-1,'Wheel'));
-let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(holding||t<ignoreUntil||t-sideAt<250)return;sideAt=t;select()});
+addEventListener('scrollDown',()=>wheel(-1));addEventListener('scrollUp',()=>wheel(1));
+let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(voice||holding||t<ignoreUntil||t-sideAt<250)return;sideAt=t;select()});
 addEventListener('keydown',e=>{
  if(!panel.hidden){if(e.key==='Escape')closePanel();return}
  if(e.key==='Enter'&&document.activeElement?.tagName==='BUTTON')return;
