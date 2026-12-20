@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B7"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B8"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -29,6 +29,10 @@ header{gap:4px}header small,header button{flex:none}
 @media(prefers-reduced-motion:reduce){#wave i{animation:none}}
 #msg.greet{font-size:0;text-align:center}
 #msg.greet:before{content:attr(data-greeting);font-size:15px;font-weight:bold;color:#99ccff}
+#pick{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:6px;align-items:center}
+#compare #pick button{text-align:center;font-size:20px}
+#compare small{font:11px system-ui}
+#compare button,#compare a{min-height:34px}
 </style>
 <main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><input type=search placeholder="Find a song or artist" aria-label="Search this playlist"><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p>What should we play?</p><small>VOICE PREVIEW</small></div></main>
 <script>
@@ -176,11 +180,37 @@ function showLog(){
  q('#clearLog').onclick=()=>{historyLines=[];try{localStorage.removeItem(logKey)}catch{}showLog()};
  panel.scrollTop=0
 }
+const playlistId='PLHgLw6adGScc';
+let testIndex=0,nativeQueue=false;
+function watchURL(id){return 'https://www.youtube.com/watch?v='+id+'&list='+playlistId}
+function pickTest(delta){
+ arm();testIndex=(testIndex+delta+tracks.length)%tracks.length;
+ const [id,name,artist]=tracks[testIndex];
+ q('#sample').textContent=(testIndex+1)+'. '+name;
+ q('#sampleArtist').textContent=artist;
+ q('#testDirect').href=watchURL(id)
+}
+function compare(){
+ mode='compare';
+ testIndex=Math.max(0,tracks.indexOf(rows[i]||tracks[0]));
+ panel.innerHTML='<div id="compare"><div id="pick"><button id="earlier" aria-label="Previous song">‹</button><div><b id="sample"></b><em id="sampleArtist"></em></div><button id="later" aria-label="Next song">›</button></div><button id="original">A · Regular queue</button><button id="native" class="hot">B · YouTube playlist</button><a id="testDirect" target="_blank" rel="noopener noreferrer">C · Open YouTube ↗</a><small> C leaves the app and PIN controls.</small><button id="exitTest">Back</button></div>';
+ panel.scrollTop=0;
+ q('#earlier').onclick=()=>pickTest(-1);q('#later').onclick=()=>pickTest(1);
+ q('#exitTest').onclick=menu;
+ q('#testDirect').onclick=()=>{trace('C external',testIndex);setTimeout(closePanel,0)};
+ function start(useNative){
+  input.value='';i=testIndex;closePanel();nativeQueue=useNative;openTrack(i)
+ }
+ q('#original').onclick=()=>start(false);
+ q('#native').onclick=()=>start(true);
+ pickTest(0)
+}
 function menu(){
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
+ panel.scrollTop=0;q('#compareBtn').onclick=compare;
  q('#playLog').onclick=showLog;
  q('#personalize').onclick=editName;
  q('#change').onclick=()=>{mode='new';keypad('Set new PIN')};q('#done').onclick=closePanel
@@ -263,11 +293,22 @@ function bindPlayer(){
  onReady:e=>{
   if(token!==epoch)return;
   ready=true;clearTimeout(watchdog);label(rows[i][1]);
-  trace("Load");
-  e.target.loadPlaylist(rows.map(t=>t[0]),i,0)
+  if(nativeQueue){
+   trace('B playlist');
+   e.target.loadPlaylist({listType:'playlist',list:playlistId,index:i,startSeconds:0})
+  }else{
+   trace('A queue');
+   e.target.loadPlaylist(rows.map(t=>t[0]),i,0)
+  }
  },
  onStateChange:e=>{
   if(token!==epoch||!ready)return;
+  if(nativeQueue&&e.data===1){
+   const ids=e.target.getPlaylist?.();
+   if(ids?.length&&(ids.length!==tracks.length||ids.some((id,k)=>id!==tracks[k][0]))){
+    trace('Queue mismatch');reset();label('Playlist changed · tap List');toggle.disabled=true;return
+   }
+  }
   const n=indexOfPlayer(e.target);
   trace(({0:'Ended',1:'Playing',2:'Paused',3:'Buffering',5:'Cued'})[e.data]||'Waiting',n);
   if(n!==i||e.data===1){clearTimeout(skipTimer);i=n;label(rows[i][1])}
@@ -297,8 +338,10 @@ function bindPlayer(){
 }
 window.onYouTubeIframeAPIReady=bindPlayer;
 function step(d,source='Key'){
+ if(mode==='compare'&&!panel.hidden)return pickTest(d);
  if(holding||!panel.hidden||!rows.length)return;
  if(now.hidden){i=(i+d+rows.length)%rows.length;render();return}
+ if(toggle.disabled)return;
  if(!ready){trace(source+' pending');return openTrack(i+d)}
  clearTimeout(skipTimer);
  const from=indexOfPlayer(player),target=from+d;
@@ -309,9 +352,9 @@ function step(d,source='Key'){
  if(d>0)player.nextVideo();else player.previousVideo()
 }
 input.oninput=()=>{i=0;render()};
-q('#back').onclick=()=>{reset();screen('list');render()};
+q('#back').onclick=()=>{nativeQueue=false;toggle.disabled=false;reset();screen('list');render()};
 q('#next').onclick=()=>step(1,'Tap');q('#prev').onclick=()=>step(-1,'Tap');
-toggle.onclick=()=>{if(!ready)return openTrack(i);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
+toggle.onclick=()=>{if(toggle.disabled)return;if(!ready)return openTrack(i);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
 function select(){if(panel.hidden)now.hidden?openTrack(i):toggle.click()}
 addEventListener('scrollDown',()=>step(1,'Wheel'));addEventListener('scrollUp',()=>step(-1,'Wheel'));
 let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(holding||t<ignoreUntil||t-sideAt<250)return;sideAt=t;select()});
