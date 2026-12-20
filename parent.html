@@ -1,0 +1,105 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><meta name=referrer content=no-referrer><title>Synth Auto · Parent</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#0d131c;color:#f5f8ff;font:16px/1.45 system-ui;max-width:540px;padding:30px 20px 80px}small{color:#80bcff;font-weight:700;letter-spacing:.12em}h1{font-size:29px;line-height:1.13;margin:10px 0 16px}p{color:#b9cade}button,label,input{font:inherit;border-radius:12px;border:none}button{background:#80bcff;color:#07101a;font-weight:700;padding:14px;width:100%;cursor:pointer}button:disabled{opacity:.58}label{display:flex;gap:14px;padding:14px;margin:6px 0;background:#1a2534;align-items:center;overflow-wrap:anywhere}label:has(:checked){outline:2px solid #80bcff}input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#80bcff}input[type=search]{width:100%;padding:12px;background:#24354a;color:white}#send{position:sticky;bottom:12px;margin-top:12px}#note{color:#a6d3ff} [hidden]{display:none}
+</style>
+<main><small>SYNTH AUTO / PARENT</small><h1>Choose playlists</h1>
+<p id=note role=status>Open Parent → Manage playlists on the Rabbit and scan the code.</p>
+<button id=login hidden>Connect YouTube</button>
+<div id=pick hidden><input type=search id=filter placeholder="Find a playlist" aria-label="Find a playlist"><div id=options></div><button id=send disabled>Send to Rabbit</button></div>
+<p id=info>Only playlists you own are listed. Private lists may not play on the Rabbit. Future playlist changes are included. Google access is read-only. Only selected names and playlist IDs go to the paired device.</p>
+</main>
+<script src="pair/peer.js"></script><script src="pair/channel.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),note=t=>el('note').textContent=t;
+const fragment=location.hash.slice(1);
+history.replaceState(null,'',location.pathname);
+let channel,peer,conn,waiting,finished=false;
+const scope='https://www.googleapis.com/auth/youtube.readonly';
+const login=el('login'),send=el('send'),pick=el('pick'),selected=new Map();
+function clearPicker(){
+ selected.clear();pick.hidden=true;el('options').replaceChildren();el('filter').value='';send.disabled=true
+}
+function end(message){
+ finished=true;clearTimeout(waiting);clearPicker();login.hidden=true;peer?.destroy();note(message)
+}
+addEventListener('pagehide',()=>end('Scan a new code to connect again.'));
+function enabled(){
+ if(finished)return;
+ send.disabled=!selected.size;
+ send.textContent=selected.size?'Send '+selected.size+' to Rabbit':'Choose playlists';
+}
+function addItem(x){
+ if(!/^[a-zA-Z0-9_-]{10,100}$/.test(x.id)||/^RD/.test(x.id)||!x.snippet?.title)return;
+ const name=x.snippet.title.slice(0,100),label=document.createElement('label'),c=document.createElement('input');
+ c.type='checkbox';label.append(c,document.createTextNode(name+' · '+x.status.privacyStatus));
+ c.onchange=()=>{
+  if(c.checked&&selected.size>=50){c.checked=false;note('Send up to 50 playlists at once.');return}
+  if(c.checked)selected.set(x.id,{id:x.id,name});else selected.delete(x.id);enabled()
+ };
+ el('options').append(label)
+}
+el('filter').oninput=e=>{for(const row of el('options').children)row.hidden=!row.textContent.toLowerCase().includes(e.target.value.toLowerCase())};
+function retry(text){if(!finished){clearPicker();note(text);login.hidden=false;login.disabled=false}}
+async function receive(result){
+ if(finished)return;
+ if(!result.access_token)return retry('Google access was not granted. Try again.');
+ login.hidden=true;note('Loading your playlists…');
+ try{
+  let next='';
+  const seen=new Set();
+  do{
+   const args=new URLSearchParams({part:'snippet,status',mine:'true',maxResults:'50',fields:'nextPageToken,items(id,snippet(title),status(privacyStatus))'});
+   if(next)args.set('pageToken',next);
+   const r=await fetch('https://www.googleapis.com/youtube/v3/playlists?'+args,{headers:{Authorization:'Bearer '+result.access_token},cache:'no-store',credentials:'omit',redirect:'error'});
+   if(!r.ok)throw Error();
+   const page=await r.json();if(finished)return;
+   for(const x of page.items||[])if(!seen.has(x.id)){seen.add(x.id);addItem(x)}
+   next=page.nextPageToken
+  }while(next);
+  if(!el('options').children.length)return retry('No playlists found on this channel. Try another account.');
+  note('Choose the playlists to share. Confirm on the Rabbit.');pick.hidden=false;enabled()
+ }catch{retry('Could not read this channel. Check YouTube access and try again.')}
+}
+function connect(){
+ const script=document.createElement('script');
+ script.src='https://accounts.google.com/gsi/client';
+ script.onerror=()=>end('Google sign-in unavailable. Scan again in Safari or Chrome.');
+ script.onload=()=>{
+  if(finished)return;
+  note('Connected to the Rabbit. Sign in with the parent account.');login.hidden=false;
+  login.onclick=()=>{
+   login.disabled=true;
+   try{
+    google.accounts.oauth2.initTokenClient({
+     client_id:'962733634938-c028p0fnb1kbmrms0dtgl0kp31ib3huf.apps.googleusercontent.com',
+     scope,include_granted_scopes:false,callback:receive,error_callback:()=>retry('Sign-in closed. Try again in Safari or Chrome.')
+    }).requestAccessToken({prompt:'select_account'})
+   }catch{retry('Check that this browser permits Google sign-in.')}
+  }
+ };
+ document.head.append(script)
+}
+async function init(){
+ if(!/^[a-zA-Z0-9_-]{22}$/.test(fragment))return;
+ note('Connecting to the Rabbit…');
+ const fail=()=>{if(!finished)end('Connection lost. Check the Rabbit for a review screen or scan a new code.')};
+ try{
+  channel=await synthPair(fragment);peer=new Peer({secure:true});
+  waiting=setTimeout(fail,20000);peer.on('error',fail);
+  peer.on('open',()=>{
+   if(conn||finished)return;
+   conn=peer.connect(channel.id,{reliable:true});
+   conn.on('error',fail);conn.on('close',fail);
+   conn.on('open',()=>{clearTimeout(waiting);waiting=setTimeout(fail,300000);connect()});
+   conn.on('data',async data=>{try{if(await channel.read(data)==='received')end('Received. Tap Approve on the Rabbit to finish.')}catch{}})
+  });
+  send.onclick=async()=>{
+   if(!selected.size||!conn?.open)return;
+   send.disabled=true;
+   try{conn.send(await channel.seal([...selected.values()]));note('Sending…');clearTimeout(waiting);waiting=setTimeout(fail,12000)}catch{fail()}
+  }
+ }catch{fail()}
+}
+init()
+</script></html>

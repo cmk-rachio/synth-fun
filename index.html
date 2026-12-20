@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B20"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B21"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -87,6 +87,9 @@ section.directory button{font-size:16px;gap:9px;padding:7px 10px}
 section.directory small{font:21px system-ui;width:25px;text-align:center}
 section.directory em{font-size:12px}
 section.directory b{white-space:normal;overflow-wrap:anywhere;line-height:19px}
+#pairScreen{text-align:center;font-size:14px}
+#pairCode svg{display:block;width:min(100%,188px);height:auto;margin:4px auto;background:white}
+#reviewNames p{overflow-wrap:anywhere}
 </style>
 <main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><button id=hint hidden aria-label="Voice result" aria-live=polite></button><nav id=shelves><button id=tabmix>‹ Playlists</button><button id=tabstars>★ Favorites</button><button id=tabrecent>Recent</button></nav><section></section><div hidden id=now><button id=star hidden>☆</button><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
 <script>
@@ -171,11 +174,84 @@ function syncLinked(p){
  const ids=p.getPlaylist?.();
  if(ids?.length)rows=ids.map((id,n)=>[id,linked.name+' · '+(n+1)+'/'+ids.length,''])
 }
+let pairing=null;
+function stopPair(){
+ const old=pairing;pairing=null;
+ if(old){clearTimeout(old.timer);old.peer?.destroy()}
+}
+const pairRoot='https://cmk-rachio.github.io/synth-fun/';
+function pairScript(file,globalName){
+ if(window[globalName])return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const js=document.createElement('script');js.src=pairRoot+'pair/'+file+'.js';
+  js.onload=()=>window[globalName]?resolve():reject();js.onerror=reject;document.head.append(js)
+ })
+}
+async function pairPhone(){
+ mode='pair';stopPair();arm();
+ const session=pairing={};
+ const active=()=>pairing===session&&mode==='pair'&&!panel.hidden;
+ panel.innerHTML='<div id=pairScreen><b id=pairNote>Connecting…</b><div id=pairCode></div><button id=pairCancel>Cancel</button></div>';
+ panel.scrollTop=0;
+ q('#pairCancel').onclick=()=>manageLinks();
+ const fail=()=>{if(active())manageLinks('Pairing unavailable. Check Wi-Fi and try again.')};
+ try{
+  await Promise.all([pairScript('qr','qrcode'),pairScript('peer','Peer'),pairScript('channel','synthPair')]);
+  if(!active())return;
+  const key=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const box=await window.synthPair(key);
+  if(!active())return;
+  const peer=session.peer=new window.Peer(box.id,{secure:true});
+  session.timer=setTimeout(fail,15000);
+  peer.on('error',fail);
+  peer.on('open',()=>{
+   if(!active())return;
+   clearTimeout(session.timer);clearTimeout(lockTimer);lockTimer=setTimeout(closePanel,300000);
+   const qr=window.qrcode(0,'M');qr.addData(pairRoot+'parent.html#'+key);qr.make();
+   q('#pairNote').textContent='Scan with phone · 5 min';
+   q('#pairCode').innerHTML=qr.createSvgTag(4,16);
+  });
+  peer.on('connection',conn=>{
+   conn.on('data',async packet=>{
+    if(!active()||session.received)return;
+    let selected;
+    try{selected=await box.read(packet)}catch{return}
+    if(!active()||session.received||!Array.isArray(selected)||!selected.length||selected.length>50||
+       !selected.every(x=>x&&validList(x.id)&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=100))return;
+    session.received=true;
+    const ack=await box.seal('received');
+    if(!active())return;
+    conn.send(ack);session.timer=setTimeout(()=>{if(pairing===session)stopPair()},1800);
+    reviewLists(selected)
+   })
+  })
+ }catch{fail()}
+}
+function reviewLists(selected){
+ arm();mode='review';
+ panel.innerHTML='<b>Approve playlists?</b><p>Includes future changes. No song filtering.</p><button id=approveLists class=hot></button><button id=cancelLists>Cancel</button><div id=reviewNames></div>';
+ panel.scrollTop=0;
+ const chosen=new Map(selected.map(x=>[x.id,x.name.trim()]));
+ for(const name of chosen.values()){
+  const p=document.createElement('p');p.textContent=name;q('#reviewNames').append(p)
+ }
+ q('#cancelLists').onclick=()=>manageLinks();
+ q('#approveLists').textContent='Approve '+chosen.size;
+ q('#approveLists').onclick=()=>{
+  if(mode!=='review'||panel.hidden)return;
+  const next=links.map(x=>chosen.has(x.id)?{...x,visible:true}:x);
+  for(const [id,name] of chosen)if(!next.some(x=>x.id===id))next.push({id,name,visible:true});
+  try{localStorage.setItem(linkKey,JSON.stringify(next))}catch{return manageLinks('Could not save on this device.')}
+  links=next;shelf='home';input.value='';homeIndex=i=0;manageLinks('Saved. Tap Back to music.')
+ }
+}
 function manageLinks(note=''){
+ stopPair();
  mode='links';arm();
- panel.innerHTML='<b>Playlists</b><button id=addList class=hot>+ Add playlist</button><p id=listNote role=status></p><div id=managed></div><button id=listDone>Back to music</button><button id=listMenu>Parent menu</button>';
+ panel.innerHTML='<b>Playlists</b><button id=fromPhone class=hot>Choose from my YouTube</button><button id=addList>Add by link</button><p id=listNote role=status></p><div id=managed></div><button id=listDone>Back to music</button><button id=listMenu>Parent menu</button>';
  panel.scrollTop=0;
  q('#listNote').textContent=note||'Tap a playlist to edit or hide it.';
+ q('#fromPhone').onclick=pairPhone;
  q('#addList').onclick=()=>editLink();
  q('#listMenu').onclick=menu;q('#listDone').onclick=closePanel;
  links.forEach(x=>{
@@ -296,6 +372,7 @@ async function hash(pin,salt){
  return Array.from(new Uint8Array(await c.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:120000,hash:'SHA-256'},key,256))).join('.');
 }
 function closePanel(){
+ stopPair();
  if(searchSession)clearSearch();
  panel.classList.remove("holiday");
  stopProbe();
@@ -1041,7 +1118,7 @@ function catalogTest(){
 }
 function menu(){
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B20</button><button id=parentLists>Manage playlists</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B21</button><button id=parentLists>Manage playlists</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
