@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B12"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B13"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -51,8 +51,9 @@ header{gap:4px}header small,header button{flex:none}
 #meter{margin:10px 0;height:12px;background:#252525;border-radius:6px;overflow:hidden}
 #meterFill{height:100%;width:0;background:#439aff}
 #panel #micResult{color:#a7d4ff;font-size:13px;min-height:20px}
+#msg.offer,#hint{background:#163753;color:#dbeeff;cursor:pointer}
 </style>
-<main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><button id=hint hidden aria-label="Dismiss voice status" aria-live=polite></button><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
+<main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><button id=hint hidden aria-label="Voice result" aria-live=polite></button><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
 <script>
 const tracks=[
 ['QLrRIo26tLY','California Soul (Diplo Remix)','Marlena Shaw'],
@@ -87,6 +88,7 @@ function render(){
 const panel=q('#panel'), msg=q('#msg'),surface=q('#surface');
 let epoch=0,skipTimer,watchdog,ready=false,mode='',digits='',first='',lockTimer;
 function screen(which){
+ dismissOffer();
  if(which!=='list')q('#hint').hidden=true;
  const status=q('#lastStatus');if(status)status.hidden=which!=='list';
  for(const el of [list,q('#searchRow'),q('header')])el.hidden=which!=='list';
@@ -167,7 +169,7 @@ function editName(){
  };
  panel.scrollTop=0;field.focus();
 }
-const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+const Speech=!!(window.Worker&&window.WebAssembly&&window.navigator?.mediaDevices?.getUserMedia&&(window.AudioContext||window.webkitAudioContext));
 function pref(key,fallback){
  try{const s=localStorage.getItem('synth9-'+key);if(s!==null&&/^\d+$/.test(s))return Math.min(100,Number(s))}catch{}
  return fallback
@@ -193,6 +195,7 @@ function flash(text,ms=1700,bar=false){
  if(ms)transient=setTimeout(restoreTitle,ms)
 }
 function wheel(d){
+ dismissOffer();
  if(now.hidden||!panel.hidden)return step(-d,'Wheel');
  if(holding||voice||toggle.disabled)return;
  if(!ready||!player?.setVolume)return flash('Waiting for player');
@@ -204,7 +207,7 @@ function wheel(d){
 }
 function soundMenu(){
  mode='sound';arm();
- panel.innerHTML='<b>Volume limit · <output id="capText"></output></b><input id="cap" aria-label="Player volume limit" type="range" min="0" max="100" step="5"><p id="engine"></p><button id="voiceSwitch"></button><p>Browser speech may send audio to its provider. This app saves no recordings or transcripts.</p><button id="soundDone" class="hot">Done</button>';
+ panel.innerHTML='<b>Volume limit · <output id="capText"></output></b><input id="cap" aria-label="Player volume limit" type="range" min="0" max="100" step="5"><p id="engine"></p><button id="voiceSwitch"></button><p>Local recognition. Say “Play” and a title. Tap the match or press once to play.</p><button id="soundDone" class="hot">Done</button>';
  panel.scrollTop=0;
  const cap=q('#cap'),sw=q('#voiceSwitch');
  cap.value=limit;q('#capText').textContent=limit+'%';
@@ -262,14 +265,14 @@ function feedback(text,code=''){
  if(!now.hidden)return flash(text,4800);
  const h=q('#hint');h.textContent=text;h.hidden=false
 }
-q('#hint').onclick=clearVoiceNote;
+q('#hint').onclick=()=>proposal?acceptOffer():clearVoiceNote;
 try{
  const s=localStorage.getItem(stageKey);
  if(s)feedback('Last voice: '+s,s)
 }catch{}
 function phase(v,s){
  if(voice!==v)return;
- const order=['Starting','Started','Mic open','Sound detected','Speech detected','Words received'];
+ const order=['Starting','Mic open','Matching'];
  if(order.indexOf(v.stage)>order.indexOf(s))return;
  v.stage=s;stage('Interrupted · '+s)
 }
@@ -279,22 +282,16 @@ function showWords(text,found=[]){
  input.value=found.length===1?found[0][1]:term||text;
  i=0;render()
 }
-function settle(v){
- if(voice!==v)return;
- if(v.text||v.error)return finishVoice(v.error);
- clearTimeout(v.grace);
- v.grace=setTimeout(()=>{if(voice===v)finishVoice(v.error)},650)
-}
 function promptVoice(text){
  if(now.hidden){q('#greeting').hidden=false;q('#speechState').textContent=text}
  else flash(q('#hello').textContent+' '+text,0)
 }
 function finishVoice(error='',cancel=false){
  const v=voice;if(!v)return;
- clearTimeout(v.grace);voice=null;holding=false;ignoreUntil=Date.now()+500;clearTimeout(holdTimer);
+ stopAudio(v);v.samples=null;if(engine?.request===v)discardEngine();clearTimeout(unloadTimer);unloadTimer=setTimeout(discardEngine,60000);voice=null;holding=false;ignoreUntil=Date.now()+500;clearTimeout(holdTimer);
  q('#greeting').hidden=true;restoreTitle();
  q('#speechState').textContent='';q('#voicePrompt').textContent='What should we play?';
- try{v.rec?.abort()}catch{}
+
  if(duck!==null&&v.player===player&&ready)setLevel(duck);
  duck=null;
  if(cancel||document.hidden){
@@ -304,7 +301,6 @@ function finishVoice(error='',cancel=false){
  }
  if(error||!v.text){
   const reason=error||'No words returned';
-  if(v.partial){showWords(v.partial);return feedback('Partial · tap a song or edit search','Partial only')}
   const status=reason+' · '+v.stage;
   return feedback(status,status)
  }
@@ -316,70 +312,143 @@ function finishVoice(error='',cancel=false){
  }
  if(found.length>1&&found.length<tracks.length&&!found.every(t=>t[2]===found[0][2]))
   return feedback('Multiple matches: '+text,'Multiple matches');
- stage('Match received');
- playRequest(found);
  stage('');
- flash('Heard: '+text,3000);
- trace('Voice pick',i)
+ offer(found,text)
 }
+let engine=null,unloadTimer,proposal,offerTimer;
+function discardEngine(){
+ clearTimeout(unloadTimer);
+ if(engine)engine.worker.terminate();
+ engine=null
+}
+function prepareEngine(){
+ clearTimeout(unloadTimer);
+ if(engine)return engine;
+ const url='https://cmk-rachio.github.io/synth-fun/speech/commands.js?b13';
+ let worker;
+ if(location.origin===new URL(url).origin)worker=new Worker(url);
+ else{
+  // Some R1 installations run the launcher from a separate origin.
+  const source="self.speechRoot='https://cmk-rachio.github.io/synth-fun/speech/';importScripts(self.speechRoot+'commands.js?b13')";
+  const blob=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+  try{worker=new Worker(blob)}finally{setTimeout(()=>URL.revokeObjectURL(blob),15000)}
+ }
+ const instance=engine={worker};
+ instance.loaded=new Promise((resolve,reject)=>{
+  worker.onerror=e=>{
+   e.preventDefault();if(engine!==instance)return;
+   discardEngine();reject(Error('Engine failed'));
+   if(voice?.engine===instance)finishVoice('Engine failed')
+  };
+  worker.onmessage=e=>{
+   if(engine!==instance)return;
+   if(e.data.ready){resolve();return}
+   const v=voice;
+   if(!v||v!==instance.request)return;
+   instance.request=null;
+   v.text=e.data.text;finishVoice(v.text?'':'No match')
+  }
+ });
+ instance.loaded.catch(()=>{});
+ return instance
+}
+function stopAudio(v){
+ if(v.node){v.node.onaudioprocess=null;v.node.disconnect();v.node=null}
+ v.source?.disconnect();v.source=null;
+ v.stream?.getTracks().forEach(t=>t.stop());v.stream=null;
+ if(v.ctx){v.ctx.close().catch(()=>{});v.ctx=null}
+}
+function dismissOffer(){
+ if(!proposal)return;
+ proposal=null;clearTimeout(offerTimer);
+ q('#hint').hidden=true;msg.classList.remove('offer');restoreTitle()
+}
+function acceptOffer(){
+ if(!proposal)return;
+ const found=proposal;dismissOffer();playRequest(found);trace('Voice pick',i)
+}
+function offer(found,text){
+ proposal=found;
+ const title=text.replace(/^Play (The Album |Album |Artist |Playlist |The Song )?/,'');
+ if(now.hidden)feedback('▶ '+title+'? Tap to play');
+ else{flash('▶ '+title+'?',0);msg.classList.add('offer')}
+ offerTimer=setTimeout(dismissOffer,15000)
+}
+msg.onclick=acceptOffer;
 function releaseVoice(){
  if(!holding||!voice)return;
- holding=false;ignoreUntil=Date.now()+500;clearTimeout(holdTimer);
+ holding=false;ignoreUntil=Date.now()+400;clearTimeout(holdTimer);
  const v=voice;
- if(v.error||v.done||v.text)return settle(v);
- promptVoice('Finishing…');
- holdTimer=setTimeout(()=>{if(voice===v)finishVoice('No speech result')},4000);
- try{v.rec.stop()}catch{settle(v)}
+ stopAudio(v);
+ if(v.error)return finishVoice(v.error);
+ if(!v.size)return finishVoice('No audio samples');
+ if(v.size<v.rate*.28||v.peak<.003)return finishVoice('Too quiet or short');
+ promptVoice('Matching…');phase(v,'Matching');
+ const scale=v.rate/16000, length=Math.floor(v.size/scale);
+ const out=new Int16Array(length+3200);
+ const gain=Math.min(15,.85/v.peak)*32767;
+ for(let i=0;i<length;i++){
+  const first=Math.floor(i*scale),end=Math.max(first+1,Math.floor((i+1)*scale));
+  let sum=0;
+  for(let j=first;j<end;j++)sum+=v.samples[j];
+  out[1600+i]=Math.round(gain*sum/(end-first))
+ }
+ v.samples=null;
+ holdTimer=setTimeout(()=>{if(voice===v){discardEngine();finishVoice('Decoder timed out')}},12000);
+ v.engine.loaded.then(()=>{
+  if(voice!==v)return;
+  v.engine.request=v;
+  v.engine.worker.postMessage(out,[out.buffer])
+ }).catch(()=>{if(voice===v)finishVoice('Engine unavailable')})
 }
-function startVoice(tap=false){
+async function startVoice(tap=false){
  if(voice||!panel.hidden||document.hidden)return;
- holding=true;const v=voice={text:'',partial:'',player,tap};
+ dismissOffer();
+ holding=true;const v=voice={text:'',player,tap,size:0,peak:0};
  clearVoiceNote();phase(v,'Starting');
  q('#voiceDone').hidden=!tap;
- holdTimer=setTimeout(()=>{if(voice===v)releaseVoice()},6000);
  if(!Speech||!voiceOn){
-  v.error=Speech?'Parent → Sound & voice':'Voice unavailable · use search';
-  promptVoice(v.error);return
+  v.error=Speech?'Parent → Sound & voice':'Local voice unavailable';
+  promptVoice(v.error);holdTimer=setTimeout(releaseVoice,5000);return
  }
- if(ready&&player?.setVolume){duck=readLevel();setLevel(Math.min(duck,8))}
- promptVoice('Starting…');
+ promptVoice('Opening mic…');
+ holdTimer=setTimeout(()=>{if(voice===v)finishVoice('Mic timed out')},12000);
  try{
-  const r=v.rec=new Speech();r.lang='en-US';r.continuous=false;r.interimResults=true;
-  r.onstart=()=>{phase(v,'Started');if(voice===v&&holding)promptVoice('Listening…')};
-  r.onaudiostart=()=>phase(v,'Mic open');
-  r.onsoundstart=()=>phase(v,'Sound detected');
-  r.onspeechstart=()=>phase(v,'Speech detected');
-  r.onnomatch=()=>{if(voice===v)finishVoice('No recognized words')};
-  r.onresult=e=>{
-   if(voice!==v)return;
-   const parts=Array.from(e.results);
-   const text=parts.map(part=>part[0]?.transcript||'').join(' ').trim().slice(0,100);
-   if(!text)return;
-   phase(v,'Words received');v.partial=text;
-   if(now.hidden)q('#voicePrompt').textContent='“'+text+'”';
-   if(parts.some(part=>part.isFinal===false)){
-    if(!now.hidden)flash('Hearing: '+text,0);
-    return
-   }
-   v.text=text;
-   if(holding&&!tap){
-    if(now.hidden)promptVoice('Release to match');
-    else flash('Heard: '+text,0)
-   }else finishVoice()
+  const ctx=v.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const resumed=ctx.resume().then(()=>true,()=>false);
+  v.engine=prepareEngine();
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+  if(voice!==v||!holding){stream.getTracks().forEach(t=>t.stop());return}
+  v.stream=stream;
+  const ok=await resumed;
+  if(voice!==v||!holding)return;
+  if(!ok||ctx.state!=='running')return finishVoice('Tap mic to allow audio');
+  if(ready&&player?.setVolume){duck=readLevel();setLevel(0)}
+  v.rate=ctx.sampleRate;v.samples=new Float32Array(v.rate*6);
+  v.source=ctx.createMediaStreamSource(stream);
+  const node=v.node=ctx.createScriptProcessor(2048,1,1);
+  node.onaudioprocess=e=>{
+   if(voice!==v||!holding)return;
+   const a=e.inputBuffer.getChannelData(0);
+   const n=Math.min(a.length,v.samples.length-v.size);
+   v.samples.set(a.subarray(0,n),v.size);v.size+=n;
+   for(let i=0;i<n;i++)v.peak=Math.max(v.peak,Math.abs(a[i]))
   };
-  r.onspeechend=()=>{if(voice===v&&tap&&holding)releaseVoice()};
-  r.onerror=e=>{if(voice!==v)return;finishVoice(({'not-allowed':'Mic permission denied','service-not-allowed':'Speech service blocked','audio-capture':'Mic unavailable','no-speech':'No speech heard',network:'Speech network error'})[e.error]||'Speech unavailable')};
-  r.onend=()=>{if(voice!==v)return;v.done=true;if(!holding||tap)settle(v);else if(!v.text)promptVoice('No final result')};
-  r.start()
- }catch{finishVoice('Speech unavailable')}
+  v.source.connect(node);node.connect(ctx.destination);
+  clearTimeout(holdTimer);holdTimer=setTimeout(()=>{if(voice===v)releaseVoice()},6000);
+  phase(v,'Mic open');promptVoice('Listening · say “Play…”')
+ }catch(e){
+  if(voice===v)finishVoice(e.name==='NotAllowedError'?'Mic denied':e.name==='NotReadableError'?'Mic busy':'Audio unavailable')
+ }
 }
+addEventListener('pagehide',()=>{finishVoice('',true);discardEngine()});
 q('#mic').hidden=!Speech||!voiceOn;
 q('#mic').onclick=()=>startVoice(true);
 q('#voiceDone').onclick=releaseVoice;
 q('#voiceCancel').onclick=()=>finishVoice('',true);
 addEventListener('longPressStart',()=>startVoice(false));
 addEventListener('longPressEnd',()=>{if(!voice?.tap)releaseVoice()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)finishVoice('App hidden',true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){dismissOffer();finishVoice('App hidden',true)}});
 const logKey='synth-b6-events';
 let historyLines=[];
 try{
@@ -552,6 +621,7 @@ addEventListener('pagehide',()=>{if(playing)stopAwake('Page left')});
 addEventListener('error',e=>{if(e.message&&playing)note('Script error')});
 function label(s){msg.textContent=s}
 function reset(){
+ dismissOffer();
  finishVoice("",true);restoreTitle();
  stopAwake("List");started=0;try{localStorage.removeItem(lastKey)}catch{}
  epoch++;clearTimeout(skipTimer);clearTimeout(watchdog);ready=false;
@@ -614,7 +684,7 @@ function bindPlayer(){
   if(e.data===1){
    if(document.hidden){stopAwake('Hidden');e.target.pauseVideo()}
    else{
-    if(duck!==null)setLevel(Math.min(duck,8));
+    if(duck!==null)setLevel(0);
     else if(readLevel()>limit)setLevel(limit);
     markPlaying()
    }
@@ -640,6 +710,7 @@ function bindPlayer(){
 }
 window.onYouTubeIframeAPIReady=bindPlayer;
 function step(d,source='Key'){
+ dismissOffer();
  if(mode==='compare'&&!panel.hidden)return pickTest(d);
  if(voice||holding||!panel.hidden||!rows.length)return;
  if(now.hidden){i=(i+d+rows.length)%rows.length;render();return}
@@ -653,11 +724,11 @@ function step(d,source='Key'){
  if(wrap)return openTrack(target);
  if(d>0)player.nextVideo();else player.previousVideo()
 }
-input.oninput=()=>{clearVoiceNote();i=0;render()};
+input.oninput=()=>{dismissOffer();clearVoiceNote();i=0;render()};
 q('#back').onclick=()=>{clearVoiceNote();nativeQueue=false;toggle.disabled=false;reset();screen('list');render()};
 q('#next').onclick=()=>step(1,'Tap');q('#prev').onclick=()=>step(-1,'Tap');
-toggle.onclick=()=>{if(toggle.disabled)return;if(!ready)return openTrack(i);finishVoice('',true);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
-function select(){if(panel.hidden)now.hidden?openTrack(i):toggle.click()}
+toggle.onclick=()=>{dismissOffer();if(toggle.disabled)return;if(!ready)return openTrack(i);finishVoice('',true);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
+function select(){if(proposal)return acceptOffer();if(panel.hidden)now.hidden?openTrack(i):toggle.click()}
 addEventListener('scrollDown',()=>wheel(-1));addEventListener('scrollUp',()=>wheel(1));
 let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(voice||holding||t<ignoreUntil||t-sideAt<250)return;sideAt=t;select()});
 addEventListener('keydown',e=>{

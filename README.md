@@ -24,3 +24,9 @@ Scan [auto-qr.png](auto-qr.png) to install [Synth Auto](https://cmk-rachio.githu
 The original QR still opens the ordinary player.
 
 To release a player update, edit index.html and bump the synth-version meta tag (one uppercase letter and 1–3 digits). Keep the single inline player script, style and main element. The launcher checks index.html with a unique query at startup and when returning to an idle playlist. An asterisk after the version indicates a saved or bundled fallback. Playback still requires a connection. Launcher changes themselves may require a new installation.
+
+## Local requests (B13)
+
+Enable voice in Parent → Sound & voice. Hold the side button, wait for Listening, say “Play Temporary Love” and release. Alternatively tap the mic and then Done. Confirm the proposed match with a tap or short button press within 15 seconds. A new hold cancels that suggestion. This is a limited playlist command recognizer. An unrelated utterance can still produce a suggestion.
+
+The browser captures up to six seconds of mono audio, downsamples to 16 kHz and passes it to a local worker. No cloud transcription or saved recordings. The worker loads on demand and is released after an idle minute. It uses PocketSphinx.js 1.0.0 with its bundled English model and a small custom grammar (speech/LICENSE.txt). YouTube playback still needs internet access.
