@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B23"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B24"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -93,7 +93,7 @@ section.directory b{white-space:normal;overflow-wrap:anywhere;line-height:19px}
 #up{background:#193656;color:#c6e2ff;padding:8px}
 #back{padding:6px 0;white-space:nowrap}
 #cueMount{width:100%;height:200px}
-section.songs button.active b{white-space:normal;overflow-wrap:anywhere;line-height:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+section.songs{overflow-anchor:none}section.songs button{height:54px;padding:5px 10px}section.songs button.active b{white-space:normal;overflow-wrap:anywhere;line-height:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #retrySongs{background:#234772;justify-content:center}
 </style>
 <main><header><button id=up hidden>‹ Back</button><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><button id=hint hidden aria-label="Voice result" aria-live=polite></button><nav id=shelves><button id=tabmix>Mix</button><button id=tabstars>★ Favorites</button><button id=tabrecent>Recent</button></nav><section></section><div hidden id=now><button id=star hidden>☆</button><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>‹ Back</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
@@ -133,12 +133,19 @@ function storeMix(){
 }
 // Only the Parent editor writes playlist links. Never store share tokens.
 const linkKey='synth-playlists-v1';
+function validSongs(songs){
+ return Array.isArray(songs)&&songs.length&&songs.every(t=>Array.isArray(t)&&t.length===3&&typeof t[0]==='string'&&/^[\w-]{11}$/.test(t[0])&&typeof t[1]==='string'&&typeof t[2]==='string')
+}
 let links=[],homeIndex=0,choices=[],linked=null;
 const validList=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{10,100}$/.test(id)&&!/^RD/.test(id);
 try{
  const saved=JSON.parse(localStorage.getItem(linkKey)||'[]');
  if(Array.isArray(saved))links=saved.filter(x=>x&&validList(x.id)&&typeof x.name==='string'&&x.name.trim())
 }catch{}
+if(links.some(x=>x.songs&&(!validSongs(x.songs)||!(x.saved>Date.now()-28*86400000)))){
+ for(const x of links)if(!validSongs(x.songs)||!(x.saved>Date.now()-28*86400000)){delete x.songs;delete x.saved}
+ try{localStorage.setItem(linkKey,JSON.stringify(links))}catch{}
+}
 function playlistIdFrom(text){
  try{
   const url=new URL(text.trim()),id=url.searchParams.get('list');
@@ -149,7 +156,7 @@ function playlistIdFrom(text){
  return ''
 }
 function showLists(){
- const items=links.filter(x=>x.visible===true).map(x=>({name:x.name,info:'YouTube Music',link:x}));
+ const items=links.filter(x=>x.visible===true).map(x=>({name:x.name,info:x.songs?x.songs.length+' songs':'YouTube Music',link:x}));
  for(const [key,name,count] of [['mix',nickname?nickname+'’s mix':'My mix',tracks.length],['stars','Favorites',favorites.length],['recent','Recent',recents.length]])
   items.push({key,name,info:count+(count===1?' song':' songs')});
  choices=items.filter(x=>norm(x.name).includes(norm(input.value)));
@@ -182,12 +189,16 @@ function stopCue(job){
 }
 function leaveSongs(){
  const old=browse;browse=null;linked=null;
- if(old){old.controller.abort();stopCue(old)}
+ if(old){clearTimeout(old.searchTimer);old.controller.abort();stopCue(old)}
 }
 function openSongs(link){
  leaveSongs();dismissOffer();clearVoiceNote();
  linked=link;shelf='songs';nativeQueue=false;input.value='';i=0;
  const job=browse={songs:[],controller:new AbortController(),loading:true};
+ if(link.songs){
+  job.loading=false;job.snapshot=true;job.songs=link.songs.map((t,n)=>[...t,n]);
+  render();return
+ }
  render();
  const current=()=>browse===job&&job.loading;
  function done(ids){
@@ -207,20 +218,28 @@ function openSongs(link){
   const ids=p?.getPlaylist?.();
   if(Array.isArray(ids)&&ids.length)done(ids)
  }
- job.timeout=setTimeout(()=>done(null),15000);
+ job.timeout=setTimeout(()=>{
+  if(!current())return;
+  q('#count').textContent='Retrying…';
+  job.alternate=true;stopCue(job);list.innerHTML='<div id=cueMount></div>';
+  job.timeout=setTimeout(()=>done(null),16000);job.start()
+ },11000);
  job.start=()=>{
   if(!current()||job.player||!window.YT?.Player)return;
   try{
+   const attempt=job.alternate;
+   const live=()=>current()&&job.alternate===attempt;
    job.player=new YT.Player('cueMount',{width: '100%',height:'200',host:'https://www.youtube.com',
-    playerVars:{playsinline:1,origin:location.origin,autoplay:0},
+    playerVars:{playsinline:1,origin:location.origin,autoplay:0,...(attempt?{listType:'playlist',list:link.id}:{})},
     events:{
      onReady:e=>{
-      if(!current())return;
+      if(!live())return;
       job.poll=setInterval(()=>read(e.target),350);
+      if(attempt){read(e.target);return}
       try{e.target.cuePlaylist({listType:'playlist',list:link.id,index:0,startSeconds:0})}catch{done(null)}
      },
-     onStateChange:e=>{if(current()){if(e.data===1)e.target.pauseVideo?.();read(e.target)}},
-     onError:e=>{if(current())read(e.target)}
+     onStateChange:e=>{if(live()){if(e.data===1)e.target.pauseVideo?.();read(e.target)}},
+     onError:e=>{if(live())read(e.target)}
     }})
   }catch{done(null)}
  };
@@ -230,8 +249,10 @@ async function loadTitles(job){
  let cursor=0;
  async function worker(){
   while(browse===job&&cursor<job.songs.length){
-   const song=job.songs[cursor++],id=song[0];
-   if(song[2]!=='Loading title…')continue;
+   const nearby=job.nodes&&Array.from(job.nodes.keys()).find(t=>t[2]==='Loading title…'&&!t.pending);
+   const song=nearby||job.songs[cursor++],id=song[0];
+   if(song.pending||song[2]!=='Loading title…')continue;
+   song.pending=true;
    const ctl=new AbortController(),abort=()=>ctl.abort();
    job.controller.signal.addEventListener('abort',abort);
    const timer=setTimeout(abort,12000);
@@ -250,9 +271,12 @@ async function loadTitles(job){
    if(browse!==job)return;
    if(!now.hidden){if(rows[i]===song&&ready)label(song[1]);continue}
    if(input.value){
-    const selected=rows[i];i=Math.max(0,filteredSongs().indexOf(selected));render()
+    if(!job.searchTimer)job.searchTimer=setTimeout(()=>{
+     job.searchTimer=null;if(browse!==job||!now.hidden||!input.value)return;
+     i=Math.max(0,filteredSongs().indexOf(rows[i]));render()
+    },250)
    }else{
-    const btn=list.children[song[3]];
+    const btn=job.nodes?.get(song);
     if(btn){btn.querySelector('b').textContent=song[1];btn.querySelector('em').textContent=song[2]}
    }
   }
@@ -261,9 +285,43 @@ async function loadTitles(job){
 }
 function filteredSongs(){
  const term=norm(input.value);
+ if(!term)return browse.songs;
  return browse.songs.filter(t=>norm(t[1]+' '+t[2]).includes(term))
 }
+// Keep a small, fixed-height window of song buttons on the R1.
+const songHeight=54;
+function songWindow(scrollToSelection){
+ const job=browse;
+ if(!job||job.loading||!rows.length||!now.hidden)return;
+ const top=scrollToSelection?i:Math.floor(list.scrollTop/songHeight);
+ const start=Math.max(0,Math.min(rows.length-28,top-10));
+ const end=Math.min(rows.length,start+28);
+ if(job.first!==undefined&&top>=job.first&&(top+9<=job.last||job.last===rows.length)&&job.drawn===rows){
+  const prev=list.querySelector('.active');
+  if(prev)prev.className='';
+  const active=job.nodes.get(rows[i]);
+  if(active){active.className='active';if(scrollToSelection)active.scrollIntoView({block:'nearest'})}
+  return
+ }
+ job.first=start;job.last=end;job.drawn=rows;job.nodes=new Map();
+ const parts=[];
+ function space(n){if(n){const gap=document.createElement('div');gap.style.height=n*songHeight+'px';parts.push(gap)}}
+ space(start);
+ for(let j=start;j<end;j++){
+  const song=rows[j],btn=document.createElement('button');
+  btn.innerHTML='<small></small><span><b></b><em></em></span>▶';
+  btn.querySelector('small').textContent=song[3]+1;
+  btn.querySelector('b').textContent=song[1];btn.querySelector('em').textContent=song[2];
+  btn.className=j===i?'active':'';btn.onclick=()=>openTrack(j);
+  job.nodes.set(song,btn);parts.push(btn)
+ }
+ space(rows.length-end);
+ list.replaceChildren(...parts);
+ if(scrollToSelection)job.nodes.get(rows[i])?.scrollIntoView({block:'nearest'})
+}
+list.onscroll=()=>{if(browse&&browse.songs.length&&now.hidden)songWindow(false)};
 function showSongs(){
+ browse.drawn=null;
  rows=filteredSongs();list.replaceChildren();
  q('#brand').textContent=linked.name;
  q('#count').textContent=browse.loading?'Loading…':rows.length+' / '+browse.songs.length;
@@ -271,21 +329,20 @@ function showSongs(){
   list.innerHTML='<div id=cueMount></div>';return
  }
  if(!browse.songs.length){
-  list.innerHTML='<p>Could not load songs. Check the playlist’s access or try again.</p><button id=retrySongs>Retry</button>';
+  list.innerHTML='<p>YouTube did not return songs. Re-send this playlist from Parent with song lists enabled.</p><button id=retrySongs>Retry</button>';
   q('#retrySongs').onclick=()=>openSongs(linked);return
  }
  i=Math.max(0,Math.min(i,rows.length-1));
- rows.forEach((song,j)=>{
-  const btn=document.createElement('button');
-  btn.innerHTML='<small></small><span><b></b><em></em></span>▶';
-  btn.querySelector('small').textContent=song[3]+1;
-  btn.querySelector('b').textContent=song[1];btn.querySelector('em').textContent=song[2];
-  btn.className=j===i?'active':'';btn.onclick=()=>openTrack(j);list.append(btn)
- });
  if(!rows.length)list.innerHTML='<p>No matches here.</p>';
- list.children[i]?.scrollIntoView({block:'nearest'})
+ else songWindow(true)
+}
+// A phone import provides exact video IDs. Keep each player queue small.
+function playBlock(p,pos){
+ const block=browse.block=Math.floor(pos/50)*50;
+ p.loadPlaylist(rows.slice(block,block+50).map(t=>t[0]),pos-block,0)
 }
 function syncLinked(p){
+ if(browse.snapshot)return;
  const ids=p.getPlaylist?.();
  if(!ids?.length)return;
  if(ids.length===rows.length&&ids.every((id,n)=>rows[n][0]===id))return;
@@ -340,7 +397,7 @@ async function pairPhone(){
    if(!active())return;
    clearTimeout(session.timer);clearTimeout(lockTimer);lockTimer=setTimeout(closePanel,300000);
    session.shown=true;
-   const qr=window.qrcode(0,'M');qr.addData(pairRoot+'parent.html?v=22#'+key);qr.make();
+   const qr=window.qrcode(0,'M');qr.addData(pairRoot+'parent.html?v=24#'+key);qr.make();
    q('#pairNote').textContent='Scan with phone · 5 min';
    q('#pairCode').innerHTML=qr.createSvgTag(4,16);
   });
@@ -349,8 +406,17 @@ async function pairPhone(){
     if(!active()||session.received)return;
     let selected;
     try{selected=await box.read(packet)}catch{return}
-    if(!active()||session.received||!Array.isArray(selected)||!selected.length||selected.length>50||
-       !selected.every(x=>x&&validList(x.id)&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=100))return;
+    if(!active()||session.received)return;
+    if(selected&&typeof selected.batch==='string'){
+     const {batch,n,total,part}=selected;
+     if(!Number.isInteger(n)||!Number.isInteger(total)||n<0||n>=total||total>80||typeof part!=='string'||part.length>16000)return;
+     if(session.batch!==batch){session.batch=batch;session.parts=new Map()}
+     session.parts.set(n,part);q('#pairNote').textContent='Receiving '+session.parts.size+' / '+total;
+     if(session.parts.size!==total)return;
+     try{selected=JSON.parse(Array.from({length:total},(_,j)=>session.parts.get(j)).join(''))}catch{return}
+    }
+    if(!Array.isArray(selected)||!selected.length||selected.length>50||
+       !selected.every(x=>x&&validList(x.id)&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=100&&(!x.songs||validSongs(x.songs))))return;
     session.received=true;
     reviewLists(selected);
     session.timer=setTimeout(()=>{if(pairing===session)stopPair()},6000);
@@ -371,11 +437,12 @@ async function pairPhone(){
 }
 function reviewLists(selected){
  arm();mode='review';
- panel.innerHTML='<b>Approve playlists?</b><p>Includes future changes. No song filtering.</p><button id=approveLists class=hot></button><button id=cancelLists>Cancel</button><div id=reviewNames></div>';
+ panel.innerHTML='<b>Approve playlists?</b><p>Send again to refresh saved songs. No song filtering.</p><button id=approveLists class=hot></button><button id=cancelLists>Cancel</button><div id=reviewNames></div>';
  panel.scrollTop=0;
  const chosen=new Map(selected.map(x=>[x.id,x.name.trim()]));
- for(const name of chosen.values()){
-  const p=document.createElement('p');p.textContent=name;q('#reviewNames').append(p)
+ const saved=new Map(selected.filter(x=>x.songs).map(x=>[x.id,x.songs]));
+ for(const [id,name] of chosen){
+  const p=document.createElement('p');p.textContent=name+(saved.has(id)?' · '+saved.get(id).length+' songs':'');q('#reviewNames').append(p)
  }
  q('#cancelLists').onclick=()=>manageLinks();
  q('#approveLists').textContent='Approve '+chosen.size;
@@ -383,6 +450,7 @@ function reviewLists(selected){
   if(mode!=='review'||panel.hidden)return;
   const next=links.map(x=>chosen.has(x.id)?{...x,visible:true}:x);
   for(const [id,name] of chosen)if(!next.some(x=>x.id===id))next.push({id,name,visible:true});
+  for(const x of next)if(chosen.has(x.id)){x.songs=saved.get(x.id);x.saved=x.songs?Date.now():undefined}
   try{localStorage.setItem(linkKey,JSON.stringify(next))}catch{return manageLinks('Could not save on this device.')}
   links=next;shelf='home';directoryQuery=input.value='';homeIndex=i=0;manageLinks('Saved. Tap Back to music.')
  }
@@ -403,7 +471,7 @@ function manageLinks(note=''){
 }
 function editLink(old){
  arm();
- panel.innerHTML='<b>Playlist access</b><input id=listName maxlength=45 placeholder="Playlist name" aria-label="Playlist name"><input id=listUrl type=url placeholder="Paste YouTube Music link" aria-label="YouTube Music playlist link"><p id=listWarning role=status>Use a public or unlisted playlist you trust. Future changes are included. No song filtering.</p><button class=hot id=listSave></button><button id=listCancel>Cancel</button>';
+ panel.innerHTML='<b>Playlist access</b><input id=listName maxlength=45 placeholder="Playlist name" aria-label="Playlist name"><input id=listUrl type=url placeholder="Paste YouTube Music link" aria-label="YouTube Music playlist link"><p id=listWarning role=status>Live links include future changes. Re-send saved song lists to update them. No song filtering.</p><button class=hot id=listSave></button><button id=listCancel>Cancel</button>';
  panel.scrollTop=0;
  const name=q('#listName'),url=q('#listUrl'),warn=q('#listWarning');
  name.oninput=url.oninput=arm;
@@ -421,7 +489,7 @@ function editLink(old){
   if(!title){warn.textContent='Give the playlist a name.';return}
   if(!id){warn.textContent='Use a playlist share link, not a song or radio mix.';return}
   if(links.some(x=>x!==old&&x.id===id)){warn.textContent='Already added. Edit the existing playlist.';return}
-  const next={id,name:title,visible:old?old.visible:true};
+  const next={...(old?.id===id?old:{}),id,name:title,visible:old?old.visible:true};
   write(old?links.map(x=>x===old?next:x):[...links,next],next.visible?'Available in Playlists':'Saved but hidden')
  };
  if(!old)return;
@@ -1265,7 +1333,7 @@ function catalogTest(){
 }
 function menu(){
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B23</button><button id=parentLists>Manage playlists</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B24</button><button id=parentLists>Manage playlists</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
@@ -1348,6 +1416,11 @@ function openTrack(j){
  q('#lastStatus')?.remove?.();screen('play');clearTimeout(skipTimer);label(rows[i][1]);
  if(ready){
   const ids=player.getPlaylist?.();
+  if(browse?.snapshot){
+   if(i<browse.block||i>=browse.block+50)playBlock(player,i);
+   else player.playVideoAt(i-browse.block);
+   return
+  }
   const target=linked?i:ids?.length?ids.indexOf(rows[i][0]):i;
   if(target<0){label('Unavailable in player');return}
   player.playVideoAt(target);return
@@ -1358,6 +1431,10 @@ function openTrack(j){
 }
 function indexOfPlayer(p){
  const n=p.getPlaylistIndex?.();
+ if(browse?.snapshot){
+  const pos=(browse.block||0)+n;
+  return Number.isInteger(n)&&n>=0&&pos<rows.length?pos:i
+ }
  if(linked)return Number.isInteger(n)&&n>=0&&n<rows.length?n:0;
  const id=p.getPlaylist?.()?.[n];
  const actual=id?rows.findIndex(t=>t[0]===id):-1;
@@ -1375,7 +1452,8 @@ function bindPlayer(){
   ready=true;if(level!==null||limit<100)setLevel(level??readLevel());clearTimeout(watchdog);label(rows[i][1]);
   if(linked){
    trace('Linked playlist');
-   e.target.loadPlaylist({listType:'playlist',list:linked.id,index:i,startSeconds:0});
+   if(browse.snapshot)playBlock(e.target,i);
+   else e.target.loadPlaylist({listType:'playlist',list:linked.id,index:i,startSeconds:0});
    watchdog=setTimeout(()=>{if(token===epoch&&!playing)label('Tap Play or check playlist access')},12000)
   }else if(nativeQueue){
    trace('B playlist');
@@ -1395,6 +1473,9 @@ function bindPlayer(){
    }
   }
   const n=indexOfPlayer(e.target);
+  if(browse?.snapshot&&e.data===0&&n===browse.block+49&&n+1<rows.length&&!document.hidden){
+   clearTimeout(skipTimer);openTrack(n+1);return
+  }
   trace(({0:'Ended',1:'Playing',2:'Paused',3:'Buffering',5:'Cued'})[e.data]||'Waiting',n);
   if(n!==i||e.data===1){clearTimeout(skipTimer);i=n;starLabel();label(rows[i][1])}
   toggle.textContent=e.data===1?'Pause':'Play';
@@ -1435,10 +1516,14 @@ function step(d,source='Key'){
  if(now.hidden&&shelf==='home'){
   if(choices.length){homeIndex=(homeIndex+d+choices.length)%choices.length;showLists()}return
  }
- if(now.hidden){i=(i+d+rows.length)%rows.length;render();return}
+ if(now.hidden){i=(i+d+rows.length)%rows.length;if(linked)songWindow(true);else render();return}
  if(toggle.disabled)return;
  if(linked){
   if(!ready)return;
+  if(browse.snapshot){
+   const next=indexOfPlayer(player)+d;
+   if(next<browse.block||next>=browse.block+50||next>=rows.length)return openTrack(next)
+  }
   if(d>0)player.nextVideo();else player.previousVideo();
   return
  }
