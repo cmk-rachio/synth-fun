@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B11"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B12"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -48,6 +48,9 @@ header{gap:4px}header small,header button{flex:none}
 #voiceDone{background:#439aff;color:#071320;font-weight:bold}
 #hint{background:#132b44;color:#b8ddff;margin:0 8px 4px;font:12px system-ui;padding:6px;overflow-wrap:anywhere;max-height:62px;overflow:auto}
 #msg.greet:before{font-size:12px}
+#meter{margin:10px 0;height:12px;background:#252525;border-radius:6px;overflow:hidden}
+#meterFill{height:100%;width:0;background:#439aff}
+#panel #micResult{color:#a7d4ff;font-size:13px;min-height:20px}
 </style>
 <main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><button id=hint hidden aria-label="Dismiss voice status" aria-live=polite></button><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
 <script>
@@ -96,6 +99,7 @@ async function hash(pin,salt){
  return Array.from(new Uint8Array(await c.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:120000,hash:'SHA-256'},key,256))).join('.');
 }
 function closePanel(){
+ stopProbe();
  mode=digits=first='';clearTimeout(lockTimer);panel.replaceChildren();screen('list');render()
 }
 function arm(){clearTimeout(lockTimer);lockTimer=setTimeout(closePanel,60000)}
@@ -265,6 +269,8 @@ try{
 }catch{}
 function phase(v,s){
  if(voice!==v)return;
+ const order=['Starting','Started','Mic open','Sound detected','Speech detected','Words received'];
+ if(order.indexOf(v.stage)>order.indexOf(s))return;
  v.stage=s;stage('Interrupted · '+s)
 }
 function showWords(text,found=[]){
@@ -419,12 +425,78 @@ function compare(){
  q('#native').onclick=()=>start(true);
  pickTest(0)
 }
+let probe=null;
+function stopProbe(result){
+ const p=probe;if(!p)return;
+ probe=null;clearInterval(p.poll);clearTimeout(p.timer);
+ p.stream?.getTracks().forEach(t=>t.stop());
+ if(p.ctx)try{p.ctx.close().catch(()=>{})}catch{}
+ if(result&&mode==='micTest'){
+  q('#micResult').textContent=result;
+  q('#micRun').textContent='Test again';
+  q('#meterFill').style.width='0%'
+ }
+}
+function micTest(){
+ arm();mode='micTest';
+ panel.innerHTML='<b>Microphone check</b><p>Stay quiet for a second, then speak. This 6-second test measures sound here. No audio is saved or sent.</p><div id="meter"><div id="meterFill"></div></div><p id="micResult" role="status">Ready</p><button id="micRun" class="hot">Start test</button><button id="micExit">Back</button>';
+ panel.scrollTop=0;
+ q('#micExit').onclick=()=>{stopProbe();menu()};
+ q('#micRun').onclick=()=>probe?stopProbe('Stopped'):runProbe()
+}
+async function runProbe(){
+ arm();
+ const p=probe={peak:0,frames:0};
+ const status=q('#micResult'),bar=q('#meterFill');
+ q('#micRun').textContent='Stop';status.textContent='Opening microphone…';
+ p.timer=setTimeout(()=>{if(probe===p)stopProbe('Mic setup timed out')},12000);
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!window.navigator?.mediaDevices?.getUserMedia)return stopProbe('Mic API unavailable');
+  if(!Audio)return stopProbe('Audio meter unavailable');
+  p.ctx=new Audio();
+  const resumed=p.ctx.resume().then(()=>true,()=>false);
+  const stream=await window.navigator.mediaDevices.getUserMedia({audio:true,video:false});
+  if(probe!==p){stream.getTracks().forEach(t=>t.stop());return}
+  p.stream=stream;
+  const active=await resumed;
+  if(probe!==p)return;
+  if(!active||p.ctx.state!=='running')return stopProbe('Audio meter suspended');
+  p.source=p.ctx.createMediaStreamSource(stream);
+  const meter=p.ctx.createAnalyser();meter.fftSize=1024;
+  p.source.connect(meter);
+  const data=new Uint8Array(meter.fftSize);
+  const db=x=>Math.round(20*Math.log10(x))+' dB';
+  status.textContent='Listening…';
+  clearTimeout(p.timer);
+  p.timer=setTimeout(()=>{
+   if(probe!==p)return;
+   stopProbe(!p.frames?'No meter readings':!p.peak?'Silent input':'Audio received · peak '+db(p.peak))
+  },6000);
+  p.poll=setInterval(()=>{
+   if(probe!==p)return;
+   try{
+    meter.getByteTimeDomainData(data);
+    let sum=0;for(const n of data)sum+=((n-128)/128)**2;
+    const rms=Math.sqrt(sum/data.length);
+    p.frames++;p.peak=Math.max(rms,p.peak);
+    bar.style.width=Math.min(100,Math.sqrt(rms)*220)+'%';
+    status.textContent=(p.frames<10?'Stay quiet':'Speak now')+(rms?' · '+db(rms):' · silent')
+   }catch{stopProbe('Meter read failed')}
+  },100)
+ }catch(e){
+  if(probe!==p)return;
+  stopProbe(({NotAllowedError:'Mic permission denied',NotFoundError:'No microphone found',NotReadableError:'Mic busy or unavailable',SecurityError:'Mic access blocked'})[e.name]||'Mic error · '+e.name)
+ }
+}
+addEventListener('pagehide',()=>stopProbe());
 function menu(){
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button id=sound>Sound &amp; voice</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
+ q('#micTest').onclick=micTest;
  q('#sound').onclick=soundMenu;
  q('#playLog').onclick=showLog;
  q('#personalize').onclick=editName;
