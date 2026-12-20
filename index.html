@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B2"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B3"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -49,6 +49,7 @@ function render(){
 const panel=q('#panel'), msg=q('#msg'),surface=q('#surface');
 let epoch=0,skipTimer,watchdog,ready=false,mode='',digits='',first='',lockTimer;
 function screen(which){
+ const status=q('#lastStatus');if(status)status.hidden=which!=='list';
  for(const el of [list,input,q('header')])el.hidden=which!=='list';
  now.hidden=which!=='play';panel.hidden=which!=='parent';
 }
@@ -109,8 +110,57 @@ function menu(){
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  q('#change').onclick=()=>{mode='new';keypad('Set new PIN')};q('#done').onclick=closePanel
 }
+const lastKey='synth-b3-state';
+let held=null,pending=false,playing=false,heartbeat,started,lockState='off',lastEvent='';
+function note(event){
+ if(!started)return;
+ lastEvent=event;
+ const seconds=Math.floor((Date.now()-started)/1000);
+ try{localStorage.setItem(lastKey,event+' · '+seconds+'s · '+lockState)}catch{}
+}
+function stopAwake(event){
+ playing=false;clearInterval(heartbeat);note(event);
+ const old=held;held=null;
+ if(old)old.release().catch(()=>{});
+}
+async function stayAwake(){
+ if(!playing||pending||held||document.hidden)return;
+ if(!window.navigator?.wakeLock?.request){lockState='unsupported';note(lastEvent);return}
+ pending=true;
+ try{
+  const lock=await window.navigator.wakeLock.request('screen');
+  if(!playing||document.hidden||now.hidden){await lock.release();return}
+  held=lock;lockState='awake';
+  lock.addEventListener('release',()=>{
+   if(held!==lock)return;
+   held=null;lockState='released';note(lastEvent)
+  });
+ }catch{lockState='denied'}
+ finally{pending=false;if(playing)note(lastEvent)}
+}
+function markPlaying(){
+ if(!playing){
+  playing=true;lockState='requesting';
+  heartbeat=setInterval(()=>{note(lastEvent);if(lockState==='released')stayAwake()},10000);
+ }
+ note('Playing');stayAwake()
+}
+try{
+ const last=localStorage.getItem(lastKey);
+ if(last){
+  const status=document.createElement('button');
+  status.style.cssText='font:11px system-ui;padding:4px;color:#a7d4ff;margin:0 6px 4px';
+  status.textContent='Last: '+last+' ×';
+  status.onclick=()=>{status.remove();try{localStorage.removeItem(lastKey)}catch{}};
+  input.before(status);
+  status.id='lastStatus'
+ }
+}catch{}
+addEventListener('pagehide',()=>{if(playing)stopAwake('Page left')});
+addEventListener('error',e=>{if(e.message&&playing)note('Script error')});
 function label(s){msg.textContent=s}
 function reset(){
+ stopAwake("List");started=0;try{localStorage.removeItem(lastKey)}catch{}
  epoch++;clearTimeout(skipTimer);clearTimeout(watchdog);ready=false;
  player?.destroy?.();player=null;surface.innerHTML='<div id="mount"></div>';toggle.textContent='Play'
 }
@@ -120,9 +170,9 @@ function openTrack(j){
  if(location.protocol==='file:'){
   render();window.open('https://music.youtube.com/watch?v='+rows[i][0]+'&list=PLHgLw6adGScc','_blank','noopener');return
  }
- screen('play');clearTimeout(skipTimer);label(rows[i][1]);
+ q('#lastStatus')?.remove?.();screen('play');clearTimeout(skipTimer);label(rows[i][1]);
  if(ready){player.playVideoAt(i);return}
- reset();label('Connecting to YouTube…');
+ reset();started=Date.now();lockState='off';note('Connecting');label('Connecting to YouTube…');
  watchdog=setTimeout(()=>{if(!ready)label('Offline? Tap Play to retry')},12000);
  if(window.YT?.Player)bindPlayer()
 }
@@ -145,12 +195,18 @@ function bindPlayer(){
   const n=indexOfPlayer(e.target);
   if(n!==i||e.data===1){clearTimeout(skipTimer);i=n;label(rows[i][1])}
   toggle.textContent=e.data===1?'Pause':'Play';
-  if(e.data===1&&document.hidden)e.target.pauseVideo()
+  if(e.data===1){
+   if(document.hidden){stopAwake('Hidden');e.target.pauseVideo()}
+   else markPlaying()
+  }else if(e.data===2)stopAwake(document.hidden?'Hidden':'Paused')
+  else if(e.data===0)stopAwake('Ended')
+  else if(e.data===3)note('Buffering')
  },
  onAutoplayBlocked:()=>{if(token===epoch)label('Tap Play to start')},
  onError:e=>{
   if(token!==epoch)return;
   clearTimeout(skipTimer);
+  stopAwake('YT '+e.data);
   if(![2,5,100,101,150].includes(e.data)){label('YouTube error '+e.data);return}
   const failed=indexOfPlayer(e.target);i=failed;
   if(failed+1>=rows.length){label('Unavailable · end of queue');return}
@@ -176,6 +232,6 @@ addEventListener('keydown',e=>{
  const f={ArrowDown:()=>step(1),ArrowUp:()=>step(-1),Enter:select,Escape:()=>{if(!now.hidden)q('#back').click()}}[e.key];
  if(f){e.preventDefault();f()}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden){player?.pauseVideo?.();if(!panel.hidden)closePanel()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(playing)stopAwake("Hidden");player?.pauseVideo?.();if(!panel.hidden)closePanel()}});
 render()
 </script><script async src="https://www.youtube.com/iframe_api"></script></html>
