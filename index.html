@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B31"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B32"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -405,7 +405,12 @@ function syncLinked(p){
  if(ids.length===rows.length&&ids.every((id,n)=>rows[n][0]===id))return;
  rows=ids.map((id,n)=>browse.songs.find(t=>t[0]===id)||[id,'Track '+(n+1),'YouTube',n])
 }
+// Only remember a silent queue for the next manual selection, in memory.
+let retryOnSelect=null;
 function backToSongs(){
+ if(browse?.snapshot&&ready&&!browse.single&&!browse.started&&!browse.failed&&player?.getPlayerState?.()!==1){
+  retryOnSelect=rows[i]?.[0];trace('Left before start',i)
+ }
  q('#next').hidden=q('#prev').hidden=false;
  if(testPlayback){i=testPlayback.original;testPlayback=null}
  const selected=rows[i];
@@ -1446,7 +1451,7 @@ function premiumTest(){
 function menu(){
  premiumMove=null;
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B31</button><button id=parentLists>Manage playlists</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B32</button><button id=parentLists>Manage playlists</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
@@ -1538,7 +1543,10 @@ function openTrack(j,skipping=false){
  if(now.hidden)clearVoiceNote();
  if(browse?.snapshot){
   browse.resumeAt=null;
-  if(now.hidden)browse.direct=false;
+  if(now.hidden){
+   browse.direct=retryOnSelect===rows[j]?.[0];
+   retryOnSelect=null
+  }
   if(!skipping)browse.failures=0;
   browse.failed=false
  }
@@ -1683,9 +1691,16 @@ function bindPlayer(prepare=false){
   if(browse?.snapshot){
    stopBoundary();
    const job=browse,failed=indexOfPlayer(e.target);
+   // Error 2 can refer to any queue parameter. Isolate the requested track
+   // in a fresh player once before counting a failure against that track.
+   if(e.data===2&&!job.single&&!document.hidden){
+    const pos=job.started?failed:i;
+    trace('Isolate after error 2',pos);
+    job.direct=true;reset();openTrack(pos,true);return
+   }
    i=failed;job.failed=true;job.direct=true;job.failures=(job.failures||0)+1;
    retrySong=failed;toggle.textContent='Retry';
-   const reason=({100:'Missing/private',101:'Embed blocked',150:'Embed blocked',2:'Invalid ID',5:'Player error'})[e.data]||'Player error';
+   const reason=({100:'Missing/private',101:'Embed blocked',150:'Embed blocked',2:'Invalid request',5:'Player error'})[e.data]||'Player error';
    if(![100,101,150,2].includes(e.data)||job.failures>=3||failed+1>=rows.length){
     label(reason+' ('+e.data+') · Next or Back');return
    }
