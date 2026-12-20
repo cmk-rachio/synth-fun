@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B28"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B29"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -346,13 +346,16 @@ function showSongs(){
  if(!rows.length)list.innerHTML='<p>No matches here.</p>';
  else songWindow(true)
 }
-// Keep long lists on the device and send only a short run to the player.
+// Keep the position locally for long lists, even if YouTube drops a video.
 function playBlock(p,pos){
- const size=rows.length>50?10:50;
- browse.single=false;
- const block=browse.block=Math.floor(pos/size)*size;
- browse.end=Math.min(rows.length,block+size);
- p.loadPlaylist(rows.slice(block,browse.end).map(t=>t[0]),pos-block,0)
+ browse.single=rows.length>50||!!browse.direct;
+ if(browse.single){
+  browse.block=pos;browse.end=pos+1;browse.started=false;
+  startRequested=true;trace('Single song',pos);
+  p.loadVideoById(rows[pos][0]);return
+ }
+ browse.block=0;browse.end=rows.length;
+ p.loadPlaylist(rows.map(t=>t[0]),pos,0)
 }
 function syncLinked(p){
  if(browse.snapshot)return;
@@ -1402,7 +1405,7 @@ function premiumTest(){
 function menu(){
  premiumMove=null;
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B28</button><button id=parentLists>Manage playlists</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B29</button><button id=parentLists>Manage playlists</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
@@ -1484,13 +1487,17 @@ function reset(keepPlayer=false){
  if(!keepPlayer)discardPlayer();
  toggle.textContent='Play'
 }
-function openTrack(j){
+function openTrack(j,skipping=false){
  if(!rows.length)return;
  if(now.hidden&&linked){
   const selected=rows[j];if(!selected)return;
   rows=browse.songs;j=selected[3]
  }
  if(now.hidden)clearVoiceNote();
+ if(browse?.snapshot){
+  if(!skipping)browse.failures=0;
+  browse.failed=false
+ }
  i=(j+rows.length)%rows.length;starLabel();input.blur();
  if(location.protocol==='file:'){
   render();window.open('https://music.youtube.com/watch?v='+rows[i][0]+'&list=PLHgLw6adGScc','_blank','noopener');return
@@ -1501,7 +1508,7 @@ function openTrack(j){
   const ids=player.getPlaylist?.();
   if(browse?.snapshot){
    watchStart(i);
-   if(i<browse.block||i>=browse.end||browse.single)playBlock(player,i);
+   if(i<browse.block||i>=browse.end||browse.single||browse.direct)playBlock(player,i);
    else player.playVideoAt(i-browse.block);
    return
   }
@@ -1549,10 +1556,8 @@ function watchStart(pos){
  },12000)
 }
 function retrySelected(pos){
- cancelStartWatch();clearTimeout(skipTimer);
- i=browse.block=pos;browse.end=pos+1;browse.single=true;
- label('Starting song…');trace('Single retry',pos);
- watchStart(pos);player.loadVideoById(rows[pos][0])
+ trace('Fresh player retry',pos);
+ browse.direct=true;reset();openTrack(pos)
 }
 function startQueue(p,token){
  if(ready||now.hidden||token!==epoch)return;
@@ -1589,6 +1594,11 @@ function bindPlayer(prepare=false){
  },
  onStateChange:e=>{
   if(token!==epoch||!ready)return;
+  if(browse?.snapshot){
+   if(browse.failed&&e.data!==1)return;
+   if(browse.single&&e.data===0&&!browse.started)return;
+   if(e.data===1){browse.failed=false;browse.started=true;browse.failures=0}
+  }
   if(e.data===5&&startRequested&&!document.hidden){
    startRequested=false;e.target.playVideo();return
   }
@@ -1609,7 +1619,7 @@ function bindPlayer(prepare=false){
   if(retrySong!==null)return;
   const n=indexOfPlayer(e.target);
   if(browse?.snapshot&&e.data===0&&n===browse.end-1&&n+1<rows.length&&!document.hidden){
-   clearTimeout(skipTimer);openTrack(n+1);return
+   clearTimeout(skipTimer);stopAwake('Ended');openTrack(n+1);return
   }
   trace(({0:'Ended',1:'Playing',2:'Paused',3:'Buffering',5:'Cued'})[e.data]||'Waiting',n);
   if(n!==i||e.data===1){clearTimeout(skipTimer);i=n;starLabel();label(rows[i][1])}
@@ -1625,15 +1635,30 @@ function bindPlayer(prepare=false){
   else if(e.data===0)stopAwake('Ended')
   else if(e.data===3)note('Buffering')
  },
- onAutoplayBlocked:()=>{if(token===epoch&&!prepared){startRequested=false;cancelStartWatch();label(testPlayback?.tap?'Tap Play inside video':'Tap Play to start')}},
+ onAutoplayBlocked:()=>{if(token===epoch&&!prepared&&!browse?.failed){startRequested=false;cancelStartWatch();label(testPlayback?.tap?'Tap Play inside video':'Tap Play to start')}},
  onError:e=>{
   if(token!==epoch)return;
   if(prepared){discardPlayer();return}
+  if(browse?.failed)return;
   startRequested=false;clearTimeout(skipTimer);
   if(linked){cancelStartWatch();syncLinked(e.target)}
   trace('Error '+e.data,indexOfPlayer(e.target));
   stopAwake('YT '+e.data);
   if(testPlayback?.premium){clearTimeout(watchdog);label('YouTube error '+e.data);return}
+  if(browse?.snapshot){
+   const job=browse,failed=indexOfPlayer(e.target);
+   i=failed;job.failed=true;job.direct=true;job.failures=(job.failures||0)+1;
+   retrySong=failed;toggle.textContent='Retry';
+   const reason=({100:'Missing/private',101:'Embed blocked',150:'Embed blocked',2:'Invalid ID',5:'Player error'})[e.data]||'Player error';
+   if(![100,101,150,2].includes(e.data)||job.failures>=3||failed+1>=rows.length){
+    label(reason+' ('+e.data+') · Next or Back');return
+   }
+   label('YT '+e.data+' · Skipping…');
+   skipTimer=setTimeout(()=>{
+    if(epoch===token&&browse===job&&job.failed&&i===failed&&!document.hidden)openTrack(failed+1,true)
+   },1100);
+   return
+  }
   if(![2,5,100,101,150].includes(e.data)){label('YouTube error '+e.data);return}
   const failed=indexOfPlayer(e.target);i=failed;
   if(failed+1>=rows.length){label(linked?'Unavailable · check playlist access':'Unavailable · end of queue');return}
@@ -1658,8 +1683,9 @@ function step(d,source='Key'){
  if(toggle.disabled)return;
  if(linked){
   if(!ready)return;
-  cancelStartWatch();
+  clearTimeout(skipTimer);cancelStartWatch();
   if(browse.snapshot){
+   if(browse.failed)return openTrack(i+d);
    const next=indexOfPlayer(player)+d;
    if(next<browse.block||next>=browse.end||browse.single||next>=rows.length)return openTrack(next)
   }
@@ -1688,10 +1714,11 @@ toggle.onclick=()=>{
  finishVoice('',true);
  startRequested=false;
  const pause=player.getPlayerState()===1;
- if(!pause&&retrySong!==null)return retrySelected(retrySong);
+ if((!pause||browse?.failed)&&retrySong!==null)return retrySelected(retrySong);
  cancelStartWatch();
  trace(pause?'Pause request':'Play request');
  if(pause)return player.pauseVideo();
+ if(browse?.snapshot)watchStart(i);
  if(testPlayback?.tap){
   const token=epoch;
   clearTimeout(watchdog);label('Starting…');
@@ -1708,6 +1735,6 @@ addEventListener('keydown',e=>{
  const f={ArrowDown:()=>step(1),ArrowUp:()=>step(-1),Enter:select,Escape:()=>{if(!now.hidden)q('#back').click();else if(shelf!=='home')tabChange('home')}}[e.key];
  if(f){e.preventDefault();f()}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden){startRequested=false;if(linked&&ready)cancelStartWatch();if(playing)stopAwake("Hidden");if(ready)player?.pauseVideo?.();if(!panel.hidden&&mode!=='giftOpen')closePanel()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){startRequested=false;if(linked&&ready&&!browse?.failed)cancelStartWatch();if(playing)stopAwake("Hidden");if(ready)player?.pauseVideo?.();if(!panel.hidden&&mode!=='giftOpen')closePanel()}});
 render();checkGift()
 </script><script async src="https://www.youtube.com/iframe_api"></script></html>
