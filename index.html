@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B10"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B11"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -46,10 +46,10 @@ header{gap:4px}header small,header button{flex:none}
 #voiceActions{display:flex;gap:10px;margin-top:10px}
 #voiceActions button{padding:9px 17px}
 #voiceDone{background:#439aff;color:#071320;font-weight:bold}
-#hint{overflow-wrap:anywhere;max-height:62px;overflow:auto}
+#hint{background:#132b44;color:#b8ddff;margin:0 8px 4px;font:12px system-ui;padding:6px;overflow-wrap:anywhere;max-height:62px;overflow:auto}
 #msg.greet:before{font-size:12px}
 </style>
-<main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><small id=hint hidden role=status></small><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
+<main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><button id=hint hidden aria-label="Dismiss voice status" aria-live=polite></button><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
 <script>
 const tracks=[
 ['QLrRIo26tLY','California Soul (Diplo Remix)','Marlena Shaw'],
@@ -84,7 +84,7 @@ function render(){
 const panel=q('#panel'), msg=q('#msg'),surface=q('#surface');
 let epoch=0,skipTimer,watchdog,ready=false,mode='',digits='',first='',lockTimer;
 function screen(which){
- q('#hint').hidden=true;
+ if(which!=='list')q('#hint').hidden=true;
  const status=q('#lastStatus');if(status)status.hidden=which!=='list';
  for(const el of [list,q('#searchRow'),q('header')])el.hidden=which!=='list';
  now.hidden=which!=='play';panel.hidden=which!=='parent';
@@ -245,10 +245,39 @@ function playRequest(found){
  input.value=found.length>1&&found.length<tracks.length?found[0][2]:'';
  i=input.value?0:tracks.indexOf(found[0]);render();openTrack(i)
 }
-function feedback(text){
- if(!now.hidden)return flash(text,2600);
- const hint=q('#hint');hint.hidden=false;hint.textContent=text;
- clearTimeout(hint.timer);hint.timer=setTimeout(()=>hint.hidden=true,3200)
+// Persist only the stage of the last attempt, never words or audio.
+const stageKey='synth-voice-stage';
+function stage(s){
+ try{if(s)localStorage.setItem(stageKey,s);else localStorage.removeItem(stageKey)}catch{}
+}
+function clearVoiceNote(){
+ stage('');q('#hint').hidden=true;q('#hint').textContent=''
+}
+function feedback(text,code=''){
+ stage(code);
+ if(!now.hidden)return flash(text,4800);
+ const h=q('#hint');h.textContent=text;h.hidden=false
+}
+q('#hint').onclick=clearVoiceNote;
+try{
+ const s=localStorage.getItem(stageKey);
+ if(s)feedback('Last voice: '+s,s)
+}catch{}
+function phase(v,s){
+ if(voice!==v)return;
+ v.stage=s;stage('Interrupted · '+s)
+}
+function showWords(text,found=[]){
+ if(!now.hidden||!text)return;
+ const term=text.replace(/^(?:hey rabbit[, ]+)?(?:can you |could you )?(?:please )?(?:play |find |put on )?(?:the song |the artist |the album |the playlist )?/i,'').replace(/[.!?]+$/,'').trim();
+ input.value=found.length===1?found[0][1]:term||text;
+ i=0;render()
+}
+function settle(v){
+ if(voice!==v)return;
+ if(v.text||v.error)return finishVoice(v.error);
+ clearTimeout(v.grace);
+ v.grace=setTimeout(()=>{if(voice===v)finishVoice(v.error)},650)
 }
 function promptVoice(text){
  if(now.hidden){q('#greeting').hidden=false;q('#speechState').textContent=text}
@@ -256,39 +285,50 @@ function promptVoice(text){
 }
 function finishVoice(error='',cancel=false){
  const v=voice;if(!v)return;
- voice=null;holding=false;ignoreUntil=Date.now()+500;clearTimeout(holdTimer);
+ clearTimeout(v.grace);voice=null;holding=false;ignoreUntil=Date.now()+500;clearTimeout(holdTimer);
  q('#greeting').hidden=true;restoreTitle();
  q('#speechState').textContent='';q('#voicePrompt').textContent='What should we play?';
  try{v.rec?.abort()}catch{}
  if(duck!==null&&v.player===player&&ready)setLevel(duck);
  duck=null;
- if(cancel||document.hidden)return;
+ if(cancel||document.hidden){
+  if(document.hidden||error==='App hidden')feedback('Voice interrupted · app hidden','App hidden');
+  else clearVoiceNote();
+  return
+ }
  if(error||!v.text){
-  const reason=error||'No speech heard';
-  return feedback(v.partial?'Unconfirmed: '+v.partial:reason)
+  const reason=error||'No words returned';
+  if(v.partial){showWords(v.partial);return feedback('Partial · tap a song or edit search','Partial only')}
+  const status=reason+' · '+v.stage;
+  return feedback(status,status)
  }
  const text=v.text;
  const found=matchRequest(text);
- if(!found.length)return feedback('No match: “'+text+'”');
+ if(!found.length){
+  showWords(text);
+  return feedback('No match: “'+text+'”','No match')
+ }
  if(found.length>1&&found.length<tracks.length&&!found.every(t=>t[2]===found[0][2]))
-  return feedback('Multiple matches: '+text);
+  return feedback('Multiple matches: '+text,'Multiple matches');
+ stage('Match received');
  playRequest(found);
- flash('Heard: '+text,2500);
+ stage('');
+ flash('Heard: '+text,3000);
  trace('Voice pick',i)
 }
 function releaseVoice(){
  if(!holding||!voice)return;
  holding=false;ignoreUntil=Date.now()+500;clearTimeout(holdTimer);
  const v=voice;
- if(v.error||v.done||v.text)return finishVoice(v.error);
+ if(v.error||v.done||v.text)return settle(v);
  promptVoice('Finishing…');
- holdTimer=setTimeout(()=>{if(voice===v)finishVoice('No speech result')},2000);
- try{v.rec.stop()}catch{finishVoice('Try again')}
+ holdTimer=setTimeout(()=>{if(voice===v)finishVoice('No speech result')},4000);
+ try{v.rec.stop()}catch{settle(v)}
 }
 function startVoice(tap=false){
  if(voice||!panel.hidden||document.hidden)return;
  holding=true;const v=voice={text:'',partial:'',player,tap};
- q('#hint').hidden=true;
+ clearVoiceNote();phase(v,'Starting');
  q('#voiceDone').hidden=!tap;
  holdTimer=setTimeout(()=>{if(voice===v)releaseVoice()},6000);
  if(!Speech||!voiceOn){
@@ -299,13 +339,17 @@ function startVoice(tap=false){
  promptVoice('Starting…');
  try{
   const r=v.rec=new Speech();r.lang='en-US';r.continuous=false;r.interimResults=true;
-  r.onstart=()=>{if(voice===v&&holding)promptVoice('Listening…')};
+  r.onstart=()=>{phase(v,'Started');if(voice===v&&holding)promptVoice('Listening…')};
+  r.onaudiostart=()=>phase(v,'Mic open');
+  r.onsoundstart=()=>phase(v,'Sound detected');
+  r.onspeechstart=()=>phase(v,'Speech detected');
+  r.onnomatch=()=>{if(voice===v)finishVoice('No recognized words')};
   r.onresult=e=>{
    if(voice!==v)return;
    const parts=Array.from(e.results);
    const text=parts.map(part=>part[0]?.transcript||'').join(' ').trim().slice(0,100);
    if(!text)return;
-   v.partial=text;
+   phase(v,'Words received');v.partial=text;
    if(now.hidden)q('#voicePrompt').textContent='“'+text+'”';
    if(parts.some(part=>part.isFinal===false)){
     if(!now.hidden)flash('Hearing: '+text,0);
@@ -319,7 +363,7 @@ function startVoice(tap=false){
   };
   r.onspeechend=()=>{if(voice===v&&tap&&holding)releaseVoice()};
   r.onerror=e=>{if(voice!==v)return;finishVoice(({'not-allowed':'Mic permission denied','service-not-allowed':'Speech service blocked','audio-capture':'Mic unavailable','no-speech':'No speech heard',network:'Speech network error'})[e.error]||'Speech unavailable')};
-  r.onend=()=>{if(voice!==v)return;v.done=true;if(!holding||tap)finishVoice();else if(!v.text)promptVoice('No final result')};
+  r.onend=()=>{if(voice!==v)return;v.done=true;if(!holding||tap)settle(v);else if(!v.text)promptVoice('No final result')};
   r.start()
  }catch{finishVoice('Speech unavailable')}
 }
@@ -329,7 +373,7 @@ q('#voiceDone').onclick=releaseVoice;
 q('#voiceCancel').onclick=()=>finishVoice('',true);
 addEventListener('longPressStart',()=>startVoice(false));
 addEventListener('longPressEnd',()=>{if(!voice?.tap)releaseVoice()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)finishVoice('',true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)finishVoice('App hidden',true)});
 const logKey='synth-b6-events';
 let historyLines=[];
 try{
@@ -443,6 +487,7 @@ function reset(){
 }
 function openTrack(j){
  if(!rows.length)return;
+ if(now.hidden)clearVoiceNote();
  i=(j+rows.length)%rows.length;input.blur();
  if(location.protocol==='file:'){
   render();window.open('https://music.youtube.com/watch?v='+rows[i][0]+'&list=PLHgLw6adGScc','_blank','noopener');return
@@ -536,8 +581,8 @@ function step(d,source='Key'){
  if(wrap)return openTrack(target);
  if(d>0)player.nextVideo();else player.previousVideo()
 }
-input.oninput=()=>{i=0;render()};
-q('#back').onclick=()=>{nativeQueue=false;toggle.disabled=false;reset();screen('list');render()};
+input.oninput=()=>{clearVoiceNote();i=0;render()};
+q('#back').onclick=()=>{clearVoiceNote();nativeQueue=false;toggle.disabled=false;reset();screen('list');render()};
 q('#next').onclick=()=>step(1,'Tap');q('#prev').onclick=()=>step(-1,'Tap');
 toggle.onclick=()=>{if(toggle.disabled)return;if(!ready)return openTrack(i);finishVoice('',true);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
 function select(){if(panel.hidden)now.hidden?openTrack(i):toggle.click()}
