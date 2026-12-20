@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B24"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B25"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -95,6 +95,13 @@ section.directory b{white-space:normal;overflow-wrap:anywhere;line-height:19px}
 #cueMount{width:100%;height:200px}
 section.songs{overflow-anchor:none}section.songs button{height:54px;padding:5px 10px}section.songs button.active b{white-space:normal;overflow-wrap:anywhere;line-height:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #retrySongs{background:#234772;justify-content:center}
+#premium{font-size:14px}
+#premium #pSource{display:block;width:100%;border:0;border-radius:6px;color:white;background:#223954;font:inherit;padding:7px;margin:4px 0}
+#pSong{display:flex;align-items:center;gap:5px}
+#pSong button{width:32px;margin:0;font-size:18px;padding:5px}
+#pSong span{min-width:0}
+#premium p{margin:5px 0;color:#ffd49a;line-height:14px}
+#premium>button,#premium>a{font-size:13px;padding:6px}
 </style>
 <main><header><button id=up hidden>‹ Back</button><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><button id=hint hidden aria-label="Voice result" aria-live=polite></button><nav id=shelves><button id=tabmix>Mix</button><button id=tabstars>★ Favorites</button><button id=tabrecent>Recent</button></nav><section></section><div hidden id=now><button id=star hidden>☆</button><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>‹ Back</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
 <script>
@@ -587,6 +594,7 @@ async function hash(pin,salt){
  return Array.from(new Uint8Array(await c.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:120000,hash:'SHA-256'},key,256))).join('.');
 }
 function closePanel(){
+ premiumMove=null;
  stopPair();
  if(searchSession)clearSearch();
  panel.classList.remove("holiday");
@@ -1331,13 +1339,62 @@ function catalogTest(){
   setTimeout(()=>{if(mode==='catalog')closePanel()},0)
  }
 }
+// Keep access to the signed-in external player behind the parent PIN.
+// A and B use the exact same ordered video IDs and differ only in startup.
+let premiumPick=null,premiumMove=null;
+function premiumTest(){
+ arm();mode='premium';
+ const sources=links.filter(x=>x.visible===true&&x.songs?.length).map(x=>({id:x.id,name:x.name,songs:x.songs}));
+ sources.push({id:'',name:'My mix',songs:tracks});
+ panel.innerHTML='<div id=premium><b>Premium test</b><select id=pSource aria-label="Playlist"></select><div id=pSong><button id=pPrev aria-label="Previous song">‹</button><span><b id=pTitle></b><em id=pArtist></em></span><button id=pNext aria-label="Next song">›</button></div><button id=pAuto>A · Synth Auto</button><button id=pTap class=hot>B · Tap YouTube Play</button><p>C opens the full site outside the PIN, volume limit and Rabbit controls.</p><a id=pMusic target="_blank" rel="noopener noreferrer">C · YouTube Music ↗</a><button id=pReturn>‹ Parent</button></div>';
+ const source=q('#pSource'),music=q('#pMusic');
+ for(const x of sources){
+  const option=document.createElement('option');option.value=x.id;option.textContent=x.name;source.append(option)
+ }
+ const previous=sources.find(x=>x.id===premiumPick?.id);
+ source.value=(previous||sources[0]).id;
+ let pos=previous?Math.max(0,previous.songs.findIndex(t=>t[0]===premiumPick.video)):0;
+ const current=()=>sources.find(x=>x.id===source.value);
+ function update(delta){
+  if(mode!=='premium'||panel.hidden)return;
+  arm();
+  const x=current();
+  pos=(pos+delta+x.songs.length)%x.songs.length;
+  const [video,title,artist]=x.songs[pos];
+  premiumPick={id:x.id,video};
+  q('#pTitle').textContent=title;
+  q('#pArtist').textContent=(pos+1)+' / '+x.songs.length+' · '+artist;
+  const url=new URL('https://music.youtube.com/watch');
+  url.searchParams.set('v',video);
+  if(x.id)url.searchParams.set('list',x.id);
+  music.href=url.href
+ }
+ function start(tap){
+  if(mode!=='premium'||panel.hidden)return;
+  const x=current(),original=i;
+  const offset=Math.floor(pos/50)*50;
+  closePanel();testPlayback={original,premium:true,tap};
+  nativeQueue=false;toggle.disabled=false;
+  rows=x.songs.slice(offset,offset+50);openTrack(pos-offset)
+ }
+ premiumMove=update;
+ q('#pPrev').onclick=()=>update(-1);q('#pNext').onclick=()=>update(1);
+ source.onchange=()=>{pos=0;update(0)};
+ q('#pReturn').onclick=menu;
+ q('#pAuto').onclick=()=>start(false);
+ q('#pTap').onclick=()=>start(true);
+ music.onclick=()=>setTimeout(()=>{if(mode==='premium')closePanel()},0);
+ update(0);panel.scrollTop=0
+}
 function menu(){
+ premiumMove=null;
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B24</button><button id=parentLists>Manage playlists</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B25</button><button id=parentLists>Manage playlists</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
  q('#micTest').onclick=micTest;
+ q('#premiumTest').onclick=premiumTest;
  q('#parentLists').onclick=()=>manageLinks();q('#findMusic').onclick=catalogSearch;
  q('#catalogTest').onclick=catalogTest;
  q('#christmas').onclick=giftSettings;
@@ -1450,7 +1507,11 @@ function bindPlayer(){
  onReady:e=>{
   if(token!==epoch)return;
   ready=true;if(level!==null||limit<100)setLevel(level??readLevel());clearTimeout(watchdog);label(rows[i][1]);
-  if(linked){
+  if(testPlayback?.tap){
+   trace('Tap start');
+   label('Tap Play in the video');
+   e.target.cuePlaylist(rows.map(t=>t[0]),i,0)
+  }else if(linked){
    trace('Linked playlist');
    if(browse.snapshot)playBlock(e.target,i);
    else e.target.loadPlaylist({listType:'playlist',list:linked.id,index:i,startSeconds:0});
@@ -1471,6 +1532,10 @@ function bindPlayer(){
    if(ids?.length&&(ids.length!==baseSize||ids.some((id,k)=>id!==tracks[k][0]))){
     trace('Queue mismatch');reset();label('Playlist changed · tap Back');toggle.disabled=true;return
    }
+  }
+  if(testPlayback?.tap){
+   if(e.data===1)testPlayback.tap=false;
+   else if(e.data===5||e.data===-1){label('Tap Play in the video');return}
   }
   const n=indexOfPlayer(e.target);
   if(browse?.snapshot&&e.data===0&&n===browse.block+49&&n+1<rows.length&&!document.hidden){
@@ -1511,6 +1576,7 @@ window.onYouTubeIframeAPIReady=()=>{if(browse?.loading)browse.start();else bindP
 function step(d,source='Key'){
  dismissOffer();
  if(mode==='finder'&&searchSession)return searchSession.move(d);
+ if(mode==='premium'&&!panel.hidden)return premiumMove?.(d);
  if(mode==='compare'&&!panel.hidden)return pickTest(d);
  if(voice||holding||!panel.hidden||!rows.length)return;
  if(now.hidden&&shelf==='home'){
@@ -1527,6 +1593,7 @@ function step(d,source='Key'){
   if(d>0)player.nextVideo();else player.previousVideo();
   return
  }
+ if(testPlayback?.tap)return label('Tap Play in the video');
  if(testPlayback&&rows.length===1)return flash('One track · Back to exit');
  if(!ready){trace(source+' pending');return openTrack(i+d)}
  clearTimeout(skipTimer);
@@ -1540,7 +1607,7 @@ function step(d,source='Key'){
 input.oninput=()=>{if(shelf==='home'){homeIndex=0;directoryQuery=input.value}dismissOffer();clearVoiceNote();i=0;render()};
 q('#back').onclick=backToSongs;
 q('#next').onclick=()=>step(1,'Tap');q('#prev').onclick=()=>step(-1,'Tap');
-toggle.onclick=()=>{dismissOffer();if(toggle.disabled)return;if(!ready)return openTrack(i);finishVoice('',true);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
+toggle.onclick=()=>{dismissOffer();if(testPlayback?.tap&&ready)return label('Tap Play in the video');if(toggle.disabled)return;if(!ready)return openTrack(i);finishVoice('',true);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
 function select(){if(mode==='finder'&&searchSession)return searchSession.choose();if(proposal)return acceptOffer();if(!panel.hidden)return;if(!now.hidden)return toggle.click();if(shelf==='home')chooseList(homeIndex);else openTrack(i)}
 addEventListener('scrollDown',()=>wheel(-1));addEventListener('scrollUp',()=>wheel(1));
 let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(voice||holding||t<ignoreUntil||t-sideAt<250)return;sideAt=t;select()});
