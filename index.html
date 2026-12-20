@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B27"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B28"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -212,6 +212,7 @@ function openSongs(link){
   if(!current())return;
   job.loading=false;stopCue(job);
   if(ids?.length){
+   if(ids.length>50)job.snapshot=true; // Use the returned IDs for this session only.
    job.songs=ids.map((id,n)=>{
     const info=titleCache.get(id)||tracks.find(t=>t[0]===id)?.slice(1,3);
     return [id,info?.[0]||'Track '+(n+1),info?.[1]||'Loading title…',n]
@@ -336,17 +337,22 @@ function showSongs(){
   list.innerHTML='<div id=cueMount></div>';return
  }
  if(!browse.songs.length){
-  list.innerHTML='<p>YouTube did not return songs. Re-send this playlist from Parent with song lists enabled.</p><button id=retrySongs>Retry</button>';
-  q('#retrySongs').onclick=()=>openSongs(linked);return
+  list.innerHTML='<p>Couldn’t load songs from YouTube.</p><button id=retrySongs>Retry</button><button id=repairList>Parent · Import songs</button>';
+  q('#retrySongs').onclick=()=>openSongs(linked);
+  q('#repairList').onclick=()=>{tabChange('home');if(!linked){repairImport=true;q('#parent').click()}};
+  return
  }
  i=Math.max(0,Math.min(i,rows.length-1));
  if(!rows.length)list.innerHTML='<p>No matches here.</p>';
  else songWindow(true)
 }
-// A phone import provides exact video IDs. Keep each player queue small.
+// Keep long lists on the device and send only a short run to the player.
 function playBlock(p,pos){
- const block=browse.block=Math.floor(pos/50)*50;
- p.loadPlaylist(rows.slice(block,block+50).map(t=>t[0]),pos-block,0)
+ const size=rows.length>50?10:50;
+ browse.single=false;
+ const block=browse.block=Math.floor(pos/size)*size;
+ browse.end=Math.min(rows.length,block+size);
+ p.loadPlaylist(rows.slice(block,browse.end).map(t=>t[0]),pos-block,0)
 }
 function syncLinked(p){
  if(browse.snapshot)return;
@@ -450,7 +456,7 @@ function reviewLists(selected){
  const chosen=new Map(selected.map(x=>[x.id,x.name.trim()]));
  const saved=new Map(selected.filter(x=>x.songs).map(x=>[x.id,x.songs]));
  for(const [id,name] of chosen){
-  const p=document.createElement('p');p.textContent=name+(saved.has(id)?' · '+saved.get(id).length+' songs':'');q('#reviewNames').append(p)
+  const p=document.createElement('p');p.textContent=name+(saved.has(id)?' · '+saved.get(id).length+' songs':' · Link only');q('#reviewNames').append(p)
  }
  q('#cancelLists').onclick=()=>manageLinks();
  q('#approveLists').textContent='Approve '+chosen.size;
@@ -473,7 +479,7 @@ function manageLinks(note=''){
  q('#addList').onclick=()=>editLink();
  q('#listMenu').onclick=menu;q('#listDone').onclick=closePanel;
  links.forEach(x=>{
-  const b=document.createElement('button');b.textContent=(x.visible?'✓ ':'Hidden · ')+x.name;
+  const b=document.createElement('button');b.textContent=(x.visible?'✓ ':'Hidden · ')+x.name+(x.songs?' · '+x.songs.length+' songs':' · Link only');
   b.onclick=()=>editLink(x);q('#managed').append(b)
  })
 }
@@ -596,7 +602,9 @@ async function hash(pin,salt){
  const key=await c.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
  return Array.from(new Uint8Array(await c.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:120000,hash:'SHA-256'},key,256))).join('.');
 }
+let repairImport=false;
 function closePanel(){
+ repairImport=false;
  premiumMove=null;
  stopPair();
  if(searchSession)clearSearch();
@@ -631,6 +639,7 @@ async function press(k){
    const digest=await hash(digits,saved.salt);if(mode!=='check')return;
    if(digest!==saved.digest)return keypad('Incorrect · try again')
   }
+  if(repairImport){repairImport=false;return pairPhone()}
   menu()
  }catch{unavailable()}
 }
@@ -1393,7 +1402,7 @@ function premiumTest(){
 function menu(){
  premiumMove=null;
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B27</button><button id=parentLists>Manage playlists</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B28</button><button id=parentLists>Manage playlists</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
@@ -1471,7 +1480,7 @@ function reset(keepPlayer=false){
  dismissOffer();
  finishVoice("",true);restoreTitle();
  stopAwake("List");started=0;try{localStorage.removeItem(lastKey)}catch{}
- clearTimeout(skipTimer);clearTimeout(watchdog);startRequested=false;
+ clearTimeout(skipTimer);cancelStartWatch();startRequested=false;
  if(!keepPlayer)discardPlayer();
  toggle.textContent='Play'
 }
@@ -1491,7 +1500,8 @@ function openTrack(j){
  if(ready){
   const ids=player.getPlaylist?.();
   if(browse?.snapshot){
-   if(i<browse.block||i>=browse.block+50)playBlock(player,i);
+   watchStart(i);
+   if(i<browse.block||i>=browse.end||browse.single)playBlock(player,i);
    else player.playVideoAt(i-browse.block);
    return
   }
@@ -1511,6 +1521,7 @@ function openTrack(j){
 function indexOfPlayer(p){
  if(testPlayback?.tap)return 0;
  const n=p.getPlaylistIndex?.();
+ if(browse?.single)return browse.block;
  if(browse?.snapshot){
   const pos=(browse.block||0)+n;
   return Number.isInteger(n)&&n>=0&&pos<rows.length?pos:i
@@ -1521,6 +1532,28 @@ function indexOfPlayer(p){
  if(actual>=0)return actual;
  return Number.isInteger(n)&&n>=0&&n<rows.length?n:i
 }
+// Retry only on request. A slow start can also be a YouTube ad or buffering.
+let retrySong=null;
+function cancelStartWatch(){
+ clearTimeout(watchdog);
+ if(retrySong!==null){retrySong=null;toggle.textContent='Play'}
+}
+function watchStart(pos){
+ cancelStartWatch();
+ const token=epoch;
+ watchdog=setTimeout(()=>{
+  if(token!==epoch||now.hidden||document.hidden||!linked||player?.getPlayerState?.()===1)return;
+  if(!browse.snapshot||!player?.loadVideoById){label('Tap Play or check access');return}
+  startRequested=false;retrySong=pos;trace('Slow start',pos);
+  toggle.textContent='Retry';label('Slow start · Retry song')
+ },12000)
+}
+function retrySelected(pos){
+ cancelStartWatch();clearTimeout(skipTimer);
+ i=browse.block=pos;browse.end=pos+1;browse.single=true;
+ label('Starting song…');trace('Single retry',pos);
+ watchStart(pos);player.loadVideoById(rows[pos][0])
+}
 function startQueue(p,token){
  if(ready||now.hidden||token!==epoch)return;
  if(document.hidden){reset();label('Tap Play to start');return}
@@ -1530,10 +1563,9 @@ function startQueue(p,token){
   trace('Single song ready');
   label('Starting…');p.playVideo()
  }else if(linked){
-  trace('Linked playlist');
+  trace('Linked playlist');watchStart(i);
   if(browse.snapshot)playBlock(p,i);
   else p.loadPlaylist({listType:'playlist',list:linked.id,index:i,startSeconds:0});
-  watchdog=setTimeout(()=>{if(token===epoch&&!playing)label('Tap Play or check playlist access')},12000)
  }else if(nativeQueue){
   trace('B playlist');
   p.loadPlaylist({listType:'playlist',list:playlistId,index:i,startSeconds:0})
@@ -1561,7 +1593,7 @@ function bindPlayer(prepare=false){
    startRequested=false;e.target.playVideo();return
   }
   if([0,1,2].includes(e.data))startRequested=false;
-  if(linked){syncLinked(e.target);if(e.data===1||e.data===2)clearTimeout(watchdog)}
+  if(linked){syncLinked(e.target);if([0,1,2].includes(e.data))cancelStartWatch()}
   if(nativeQueue&&e.data===1){
    const ids=e.target.getPlaylist?.();
    if(ids?.length&&(ids.length!==baseSize||ids.some((id,k)=>id!==tracks[k][0]))){
@@ -1574,8 +1606,9 @@ function bindPlayer(prepare=false){
    if(e.data===3)label('Buffering…');
    if(e.data===0)label('Ended · '+rows[0][1])
   }
+  if(retrySong!==null)return;
   const n=indexOfPlayer(e.target);
-  if(browse?.snapshot&&e.data===0&&n===browse.block+49&&n+1<rows.length&&!document.hidden){
+  if(browse?.snapshot&&e.data===0&&n===browse.end-1&&n+1<rows.length&&!document.hidden){
    clearTimeout(skipTimer);openTrack(n+1);return
   }
   trace(({0:'Ended',1:'Playing',2:'Paused',3:'Buffering',5:'Cued'})[e.data]||'Waiting',n);
@@ -1592,12 +1625,12 @@ function bindPlayer(prepare=false){
   else if(e.data===0)stopAwake('Ended')
   else if(e.data===3)note('Buffering')
  },
- onAutoplayBlocked:()=>{if(token===epoch&&!prepared){startRequested=false;clearTimeout(watchdog);label(testPlayback?.tap?'Tap Play inside video':'Tap Play to start')}},
+ onAutoplayBlocked:()=>{if(token===epoch&&!prepared){startRequested=false;cancelStartWatch();label(testPlayback?.tap?'Tap Play inside video':'Tap Play to start')}},
  onError:e=>{
   if(token!==epoch)return;
   if(prepared){discardPlayer();return}
   startRequested=false;clearTimeout(skipTimer);
-  if(linked){clearTimeout(watchdog);syncLinked(e.target)}
+  if(linked){cancelStartWatch();syncLinked(e.target)}
   trace('Error '+e.data,indexOfPlayer(e.target));
   stopAwake('YT '+e.data);
   if(testPlayback?.premium){clearTimeout(watchdog);label('YouTube error '+e.data);return}
@@ -1625,9 +1658,10 @@ function step(d,source='Key'){
  if(toggle.disabled)return;
  if(linked){
   if(!ready)return;
+  cancelStartWatch();
   if(browse.snapshot){
    const next=indexOfPlayer(player)+d;
-   if(next<browse.block||next>=browse.block+50||next>=rows.length)return openTrack(next)
+   if(next<browse.block||next>=browse.end||browse.single||next>=rows.length)return openTrack(next)
   }
   if(d>0)player.nextVideo();else player.previousVideo();
   return
@@ -1654,6 +1688,8 @@ toggle.onclick=()=>{
  finishVoice('',true);
  startRequested=false;
  const pause=player.getPlayerState()===1;
+ if(!pause&&retrySong!==null)return retrySelected(retrySong);
+ cancelStartWatch();
  trace(pause?'Pause request':'Play request');
  if(pause)return player.pauseVideo();
  if(testPlayback?.tap){
@@ -1672,6 +1708,6 @@ addEventListener('keydown',e=>{
  const f={ArrowDown:()=>step(1),ArrowUp:()=>step(-1),Enter:select,Escape:()=>{if(!now.hidden)q('#back').click();else if(shelf!=='home')tabChange('home')}}[e.key];
  if(f){e.preventDefault();f()}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden){startRequested=false;if(playing)stopAwake("Hidden");if(ready)player?.pauseVideo?.();if(!panel.hidden&&mode!=='giftOpen')closePanel()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){startRequested=false;if(linked&&ready)cancelStartWatch();if(playing)stopAwake("Hidden");if(ready)player?.pauseVideo?.();if(!panel.hidden&&mode!=='giftOpen')closePanel()}});
 render();checkGift()
 </script><script async src="https://www.youtube.com/iframe_api"></script></html>
