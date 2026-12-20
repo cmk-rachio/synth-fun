@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B13"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B14"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -52,6 +52,16 @@ header{gap:4px}header small,header button{flex:none}
 #meterFill{height:100%;width:0;background:#439aff}
 #panel #micResult{color:#a7d4ff;font-size:13px;min-height:20px}
 #msg.offer,#hint{background:#163753;color:#dbeeff;cursor:pointer}
+#panel.holiday{padding:0;background:linear-gradient(#0d2933,#08202b);overflow:auto}
+#card{min-height:278px;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fffbeb}
+#card svg{width:100%;height:83px;flex:none}
+#card h1{font-size:21px;line-height:25px;letter-spacing:-.8px;margin:3px 0 0;font-weight:800}
+#card strong{display:block;color:#ffcf72;font-size:28px;line-height:31px;letter-spacing:-1px;overflow-wrap:anywhere;max-width:220px}
+#card #letter{font-size:14px;line-height:18px;margin:6px 12px;color:#fff9e9;max-width:210px}
+#card #signed{font-size:13px;line-height:17px;color:#94e4d0;font-weight:600;margin:0 0 8px}
+#card #unwrap{width:calc(100% - 36px);height:39px;flex:none;border-radius:20px;background:#ffc765;color:#132632;text-align:center;font-size:16px;font-weight:800;margin:auto 0 10px}
+#card #unwrap:active{background:#fff1cb}
+#panel #giftDate{font-size:13px;color:#9ce7d6}
 </style>
 <main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><button id=hint hidden aria-label="Voice result" aria-live=polite></button><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
 <script>
@@ -101,6 +111,7 @@ async function hash(pin,salt){
  return Array.from(new Uint8Array(await c.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:120000,hash:'SHA-256'},key,256))).join('.');
 }
 function closePanel(){
+ panel.classList.remove("holiday");
  stopProbe();
  mode=digits=first='';clearTimeout(lockTimer);panel.replaceChildren();screen('list');render()
 }
@@ -559,13 +570,86 @@ async function runProbe(){
  }
 }
 addEventListener('pagehide',()=>stopProbe());
+const giftKey='synth-holiday-2026';
+function giftState(){
+ try{return localStorage.getItem(giftKey)||'off'}catch{return 'off'}
+}
+function giftSettings(){
+ arm();mode='giftSettings';
+ const state=giftState();
+ panel.innerHTML='<b>Christmas welcome</b><p id="giftDate"></p><p id="giftInfo"></p><button id="previewGift">Preview welcome</button><button id="armGift" class="hot"></button><button id="leaveGift">Back to music</button>';
+ panel.scrollTop=0;
+ q('#giftDate').textContent=state==='armed'?'Scheduled · Dec 25, 2026':state==='opened'?'Already opened':'Not scheduled';
+ q('#giftInfo').textContent=nickname?'For '+nickname+'. First open on or after Dec 25 (Denver time). Preview anytime.':'Set a display name in Parent first.';
+ q('#previewGift').onclick=()=>showGift(true);
+ const action=q('#armGift');
+ action.textContent=state==='armed'?'Cancel schedule':state==='opened'?'Show again on next open':'Schedule for Dec 25';
+ action.disabled=!nickname&&state!=='armed';
+ action.onclick=()=>{
+  try{localStorage.setItem(giftKey,state==='armed'?'off':'armed');giftSettings()}
+  catch{q('#giftDate').textContent='Could not save on device'}
+ };
+ q('#leaveGift').onclick=closePanel
+}
+function showGift(preview){
+ clearTimeout(lockTimer);dismissOffer();screen('parent');
+ mode=preview?'giftPreview':'giftOpen';
+ panel.classList.add('holiday');
+ panel.innerHTML=`<div id="card">
+ <svg viewBox="0 0 240 83" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#071b2a"/><stop offset="1" stop-color="#21605c"/></linearGradient>
+ <g id="pine"><path fill="#092832" d="M0 0l-7 15h3l-7 13h4l-7 13h28L7 28h4L4 15h3Z"/><path d="M0 0l-4 9 4-2 4 2Z" fill="#c9eee3"/></g>
+ <path id="spark" d="M0 -5L1 -1L4 0L1 1L0 5L-1 1L-4 0L-1 -1Z" fill="#ffdb84"/>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H240V83H0Z"/>
+ <circle cx="196" cy="21" r="12" fill="#ffedba"/>
+ <path d="M0 58L40 26L63 51L84 34L136 64L176 32L201 50L232 25L240 38V83H0Z" fill="#417a80"/>
+ <path d="M24 39L40 26L52 39L40 33L37 38L34 35ZM163 42L176 32L190 42L176 38L171 42L170 39ZM219 36L232 25L240 38L232 32L228 36L226 33Z" fill="#d2f2ec"/>
+ <use href="#pine" x="6" y="21"/><use href="#pine" x="23" y="37"/><use href="#pine" x="58" y="43"/><use href="#pine" x="221" y="29"/><use href="#pine" x="238" y="18"/><use href="#pine" x="182" y="47"/>
+ <path d="M0 59Q40 68 78 62T159 62T240 57V83H0Z" fill="#c5eae2"/>
+ <path d="M0 74Q59 62 120 72T240 66V83H0Z" fill="#0d2933"/>
+ <ellipse cx="120" cy="68" rx="35" ry="4" fill="#63999a"/>
+ <path d="M120 10L103 34H110L96 50H104L89 67H151L136 50H144L130 34H137Z" fill="#087765" stroke="#06483e" stroke-width="2" stroke-linejoin="round"/>
+ <path d="M108 25Q121 35 132 29M104 40Q119 50 139 42M101 54Q119 64 143 55" fill="none" stroke="#ffe4a2" stroke-width="1.6"/>
+ <path d="M120 3L122 9L129 9L124 13L126 19L120 15L114 19L116 13L111 9L118 9Z" fill="#ffcd56"/>
+ <g fill="#ff7558"><circle cx="116" cy="35" r="3"/><circle cx="127" cy="51" r="3"/><circle cx="109" cy="60" r="3"/></g>
+ <g fill="#ffcd56"><circle cx="129" cy="40" r="2"/><circle cx="112" cy="48" r="2"/><circle cx="137" cy="62" r="2"/></g>
+ <rect x="139" y="55" width="19" height="14" rx="1" fill="#ff6554"/><path stroke="#ffdf82" stroke-width="3" d="M148 54V69M138 58H159"/>
+ <g fill="#fae69e"><path d="M74 21v15a4 3 0 1 0 2 3V27l10-3v9a4 3 0 1 0 2 3V17Z"/><path d="M160 20v13a4 3 0 1 0 2 3V24l6 2v-4Z"/></g>
+ <use href="#spark" x="52" y="12"/><use href="#spark" x="146" y="13"/><use href="#spark" x="20" y="20"/>
+ <path stroke="#def9f3" stroke-width="2.5" stroke-linecap="round" d="M9 8h0M32 15h0M59 27h0M70 9h0M101 12h0M94 30h0M175 9h0M181 22h0M217 12h0M230 6h0M211 38h0M65 49h0M33 53h0M158 45h0M193 50h0"/>
+ </svg>
+ <h1>Merry Christmas<span id="comma"></span></h1><strong id="recipient"></strong>
+ <p id="letter">You pick the song.<br>Save us a dance!</p>
+ <p id="signed">Love, Mom &amp; Dad</p>
+ <button id="unwrap">Let’s play!　▶</button></div>`;
+ panel.scrollTop=0;
+ q('#comma').textContent=nickname?',':'!';
+ q('#recipient').textContent=nickname?nickname+'!':'';
+ q('#unwrap').onclick=()=>{
+  panel.classList.remove('holiday');
+  if(preview)return giftSettings();
+  try{localStorage.setItem(giftKey,'opened')}catch{}
+  ignoreUntil=Date.now()+600;
+  closePanel()
+ };
+ if(preview)arm()
+}
+function checkGift(){
+ if(document.hidden||!panel.hidden||!now.hidden||voice||giftState()!=='armed'||!nickname)return;
+ if(Date.now()>=Date.UTC(2026,11,25,7))showGift(false)
+}
+document.addEventListener('visibilitychange',checkGift);
+addEventListener('pageshow',checkGift);
 function menu(){
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
  q('#micTest').onclick=micTest;
+ q('#christmas').onclick=giftSettings;
  q('#sound').onclick=soundMenu;
  q('#playLog').onclick=showLog;
  q('#personalize').onclick=editName;
@@ -732,11 +816,11 @@ function select(){if(proposal)return acceptOffer();if(panel.hidden)now.hidden?op
 addEventListener('scrollDown',()=>wheel(-1));addEventListener('scrollUp',()=>wheel(1));
 let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(voice||holding||t<ignoreUntil||t-sideAt<250)return;sideAt=t;select()});
 addEventListener('keydown',e=>{
- if(!panel.hidden){if(e.key==='Escape')closePanel();return}
+ if(!panel.hidden){if(e.key==='Escape'&&mode!=='giftOpen')closePanel();return}
  if(e.key==='Enter'&&document.activeElement?.tagName==='BUTTON')return;
  const f={ArrowDown:()=>step(1),ArrowUp:()=>step(-1),Enter:select,Escape:()=>{if(!now.hidden)q('#back').click()}}[e.key];
  if(f){e.preventDefault();f()}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(playing)stopAwake("Hidden");player?.pauseVideo?.();if(!panel.hidden)closePanel()}});
-render()
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(playing)stopAwake("Hidden");player?.pauseVideo?.();if(!panel.hidden&&mode!=='giftOpen')closePanel()}});
+render();checkGift()
 </script><script async src="https://www.youtube.com/iframe_api"></script></html>
