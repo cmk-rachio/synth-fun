@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B9"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B10"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -39,8 +39,17 @@ header{gap:4px}header small,header button{flex:none}
 #msg.volume{background:linear-gradient(to right,#174b82 var(--level),#111a26 var(--level))}
 #msg.volume:before{color:white;font-weight:700}
 #panel #cap{padding:0;margin:6px 0;width:100%;accent-color:#439aff}
+#greeting:not([hidden]){padding:8px}
+#greeting p{margin:5px 0;max-width:218px;overflow-wrap:anywhere;line-height:18px;max-height:54px;overflow:hidden}
+#hello{font-size:22px}
+#wave{height:44px;margin-bottom:6px}
+#voiceActions{display:flex;gap:10px;margin-top:10px}
+#voiceActions button{padding:9px 17px}
+#voiceDone{background:#439aff;color:#071320;font-weight:bold}
+#hint{overflow-wrap:anywhere;max-height:62px;overflow:auto}
+#msg.greet:before{font-size:12px}
 </style>
-<main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><small id=hint hidden role=status></small><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p>What should we play?</p><small id=speechState>Ready</small></div></main>
+<main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><div id="searchRow"><input type=search placeholder="Song, artist or album" aria-label="Search this playlist"><button id="mic" hidden aria-label="Voice search"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="1" width="6" height="11" rx="3"/><path d="M2 9a7 7 0 0 0 14 0M9 16v3"/></svg></button></div><small id=hint hidden role=status></small><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p id=voicePrompt>What should we play?</p><small id=speechState role=status></small><div id=voiceActions><button id=voiceCancel>Cancel</button><button id=voiceDone>Done</button></div></div></main>
 <script>
 const tracks=[
 ['QLrRIo26tLY','California Soul (Diplo Remix)','Marlena Shaw'],
@@ -208,7 +217,7 @@ function soundMenu(){
 const albums=['Verve Remixed 4','Adventures in Foam','Temporary Love','Heirs & Graces','Highlights','West of the West','Imaginary Music',"Let's Make Love",'Baby Driver','Divine','Flume Deluxe Edition','Snow on the Bluff','Hush Fires','Wholeheartedly Terribly Sweet','Plastic Beach'];
 function norm(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim().replace(/\bgorillas\b/g,'gorillaz').replace(/\bfour\b/g,'4')}
 function matchRequest(s){
- const query=norm(s).replace(/^(please )?(play |find |put on )?/,'').replace(/ please$/,'');
+ const query=norm(s).replace(/^(?:hey rabbit |rabbit )/,'').replace(/^(?:can you |could you )/,'').replace(/^(please )?(play |find |put on )?/,'').replace(/ please$/,'');
  const kind=query.match(/^(?:the )?(song|album|artist|playlist) /)?.[1];
  const term=query.replace(/^(?:the )?(?:song|album|artist|playlist) /,'').replace(/^(?:songs |music |something )?by /,'');
  if(!term)return [];
@@ -218,18 +227,15 @@ function matchRequest(s){
  if(kind==='playlist')return [];
  const scored=tracks.map((t,j)=>{
   const title=norm(t[1].split(' (')[0]),artist=norm(t[2]);
-  const fields={song:[title,norm(t[1]),title+' by '+artist],artist:[artist],album:[norm(albums[j])]};
+  const album=norm(albums[j]),shortArtist=artist.replace(/^the /,'');
+  const fields={song:[title,norm(t[1]),title+' by '+artist,title+' by '+shortArtist,title+' '+artist,artist+' '+title],artist:[artist,shortArtist],album:[album,album+' by '+artist]};
   const keys=kind?fields[kind]:Object.values(fields).flat();
-  return keys.includes(term)?2:term.length>=3&&keys.some(k=>(' '+k+' ').includes(' '+term+' '))?1:0
+  return keys.includes(term)?2:0
  });
  const best=Math.max(...scored);
  return tracks.filter((_,j)=>best&&scored[j]===best)
 }
-function playRequest(text){
- const found=matchRequest(text);
- if(!found.length)return feedback('No match in this mix');
- const choices=found.length>1&&found.length<tracks.length&&!found.every(t=>t[2]===found[0][2]);
- if(choices)return feedback('Try a full song title');
+function playRequest(found){
  // Keep the playlist after a single selection. Artist requests queue matching songs.
  if(!now.hidden&&ready&&!nativeQueue&&rows.length===tracks.length&&found.length===1){
   return openTrack(tracks.indexOf(found[0]))
@@ -250,29 +256,41 @@ function promptVoice(text){
 }
 function finishVoice(error='',cancel=false){
  const v=voice;if(!v)return;
- voice=null;holding=false;ignoreUntil=Date.now()+400;clearTimeout(holdTimer);
+ voice=null;holding=false;ignoreUntil=Date.now()+500;clearTimeout(holdTimer);
  q('#greeting').hidden=true;restoreTitle();
- if(cancel||error)try{v.rec?.abort()}catch{}
+ q('#speechState').textContent='';q('#voicePrompt').textContent='What should we play?';
+ try{v.rec?.abort()}catch{}
  if(duck!==null&&v.player===player&&ready)setLevel(duck);
  duck=null;
  if(cancel||document.hidden)return;
- if(error||!v.text)return feedback(error||'No speech heard');
- playRequest(v.text)
+ if(error||!v.text){
+  const reason=error||'No speech heard';
+  return feedback(v.partial?'Unconfirmed: '+v.partial:reason)
+ }
+ const text=v.text;
+ const found=matchRequest(text);
+ if(!found.length)return feedback('No match: “'+text+'”');
+ if(found.length>1&&found.length<tracks.length&&!found.every(t=>t[2]===found[0][2]))
+  return feedback('Multiple matches: '+text);
+ playRequest(found);
+ flash('Heard: '+text,2500);
+ trace('Voice pick',i)
 }
 function releaseVoice(){
  if(!holding||!voice)return;
- holding=false;ignoreUntil=Date.now()+400;clearTimeout(holdTimer);
+ holding=false;ignoreUntil=Date.now()+500;clearTimeout(holdTimer);
  const v=voice;
- if(v.error||v.done)return finishVoice(v.error);
- promptVoice('Matching…');
- holdTimer=setTimeout(()=>finishVoice('Speech timed out'),4000);
+ if(v.error||v.done||v.text)return finishVoice(v.error);
+ promptVoice('Finishing…');
+ holdTimer=setTimeout(()=>{if(voice===v)finishVoice('No speech result')},2000);
  try{v.rec.stop()}catch{finishVoice('Try again')}
 }
 function startVoice(tap=false){
  if(voice||!panel.hidden||document.hidden)return;
- holding=true;const v=voice={text:'',player,tap};
+ holding=true;const v=voice={text:'',partial:'',player,tap};
  q('#hint').hidden=true;
- holdTimer=setTimeout(releaseVoice,10000);
+ q('#voiceDone').hidden=!tap;
+ holdTimer=setTimeout(()=>{if(voice===v)releaseVoice()},6000);
  if(!Speech||!voiceOn){
   v.error=Speech?'Parent → Sound & voice':'Voice unavailable · use search';
   promptVoice(v.error);return
@@ -280,18 +298,35 @@ function startVoice(tap=false){
  if(ready&&player?.setVolume){duck=readLevel();setLevel(Math.min(duck,8))}
  promptVoice('Starting…');
  try{
-  const r=v.rec=new Speech();r.lang='en-US';r.continuous=false;r.interimResults=false;
+  const r=v.rec=new Speech();r.lang='en-US';r.continuous=false;r.interimResults=true;
   r.onstart=()=>{if(voice===v&&holding)promptVoice('Listening…')};
-  r.onresult=e=>{if(voice!==v)return;v.text=e.results[0][0].transcript;
-   if(holding&&!tap)promptVoice('Release to play');else finishVoice()};
+  r.onresult=e=>{
+   if(voice!==v)return;
+   const parts=Array.from(e.results);
+   const text=parts.map(part=>part[0]?.transcript||'').join(' ').trim().slice(0,100);
+   if(!text)return;
+   v.partial=text;
+   if(now.hidden)q('#voicePrompt').textContent='“'+text+'”';
+   if(parts.some(part=>part.isFinal===false)){
+    if(!now.hidden)flash('Hearing: '+text,0);
+    return
+   }
+   v.text=text;
+   if(holding&&!tap){
+    if(now.hidden)promptVoice('Release to match');
+    else flash('Heard: '+text,0)
+   }else finishVoice()
+  };
+  r.onspeechend=()=>{if(voice===v&&tap&&holding)releaseVoice()};
   r.onerror=e=>{if(voice!==v)return;finishVoice(({'not-allowed':'Mic permission denied','service-not-allowed':'Speech service blocked','audio-capture':'Mic unavailable','no-speech':'No speech heard',network:'Speech network error'})[e.error]||'Speech unavailable')};
-  r.onend=()=>{if(voice!==v)return;v.done=true;if(!holding||tap)finishVoice()};
+  r.onend=()=>{if(voice!==v)return;v.done=true;if(!holding||tap)finishVoice();else if(!v.text)promptVoice('No final result')};
   r.start()
  }catch{finishVoice('Speech unavailable')}
 }
 q('#mic').hidden=!Speech||!voiceOn;
 q('#mic').onclick=()=>startVoice(true);
-q('#greeting').onclick=()=>finishVoice('',true);
+q('#voiceDone').onclick=releaseVoice;
+q('#voiceCancel').onclick=()=>finishVoice('',true);
 addEventListener('longPressStart',()=>startVoice(false));
 addEventListener('longPressEnd',()=>{if(!voice?.tap)releaseVoice()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)finishVoice('',true)});
@@ -413,13 +448,22 @@ function openTrack(j){
   render();window.open('https://music.youtube.com/watch?v='+rows[i][0]+'&list=PLHgLw6adGScc','_blank','noopener');return
  }
  q('#lastStatus')?.remove?.();screen('play');clearTimeout(skipTimer);label(rows[i][1]);
- if(ready){player.playVideoAt(i);return}
+ if(ready){
+  const ids=player.getPlaylist?.();
+  const target=ids?.length?ids.indexOf(rows[i][0]):i;
+  if(target<0){label('Unavailable in player');return}
+  player.playVideoAt(target);return
+ }
  reset();started=Date.now();lockState='off';note('Connecting');label('Connecting to YouTube…');
  watchdog=setTimeout(()=>{if(!ready)label('Offline? Tap Play to retry')},12000);
  if(window.YT?.Player)bindPlayer()
 }
 function indexOfPlayer(p){
- const n=p.getPlaylistIndex?.();return Number.isInteger(n)&&n>=0&&n<rows.length?n:i
+ const n=p.getPlaylistIndex?.();
+ const id=p.getPlaylist?.()?.[n];
+ const actual=id?rows.findIndex(t=>t[0]===id):-1;
+ if(actual>=0)return actual;
+ return Number.isInteger(n)&&n>=0&&n<rows.length?n:i
 }
 function bindPlayer(){
  if(now.hidden||player)return;
