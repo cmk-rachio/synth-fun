@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B5"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B6"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -155,11 +155,32 @@ addEventListener('longPressStart',()=>{
 });
 addEventListener('longPressEnd',endGreeting);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)endGreeting()});
+const logKey='synth-b6-events';
+let historyLines=[];
+try{
+ const saved=JSON.parse(localStorage.getItem(logKey)||'[]');
+ if(Array.isArray(saved))historyLines=saved.slice(0,60)
+}catch{}
+function trace(action,n=i){
+ const time=new Date().toTimeString().slice(0,8);
+ historyLines.unshift(time+'  #'+String(n+1).padStart(2,'0')+'  '+action);
+ historyLines.length=Math.min(60,historyLines.length);
+ try{localStorage.setItem(logKey,JSON.stringify(historyLines))}catch{}
+}
+function showLog(){
+ arm();mode='log';
+ panel.innerHTML='<b>Playback log</b><p>Newest first · queue position</p><button id="returnMenu">Back</button><button id="clearLog">Clear log</button><div id="lines" style="white-space:pre-wrap;font:11px/1.8 monospace"></div>';
+ q('#lines').textContent=historyLines.join('\n')||'No events yet';
+ q('#returnMenu').onclick=menu;
+ q('#clearLog').onclick=()=>{historyLines=[];try{localStorage.removeItem(logKey)}catch{}showLog()};
+ panel.scrollTop=0
+}
 function menu(){
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button id=personalize>Display name</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
+ q('#playLog').onclick=showLog;
  q('#personalize').onclick=editName;
  q('#change').onclick=()=>{mode='new';keypad('Set new PIN')};q('#done').onclick=closePanel
 }
@@ -241,11 +262,13 @@ function bindPlayer(){
  onReady:e=>{
   if(token!==epoch)return;
   ready=true;clearTimeout(watchdog);label(rows[i][1]);
+  trace("Load");
   e.target.loadPlaylist(rows.map(t=>t[0]),i,0)
  },
  onStateChange:e=>{
   if(token!==epoch||!ready)return;
   const n=indexOfPlayer(e.target);
+  trace(({0:'Ended',1:'Playing',2:'Paused',3:'Buffering',5:'Cued'})[e.data]||'Waiting',n);
   if(n!==i||e.data===1){clearTimeout(skipTimer);i=n;label(rows[i][1])}
   toggle.textContent=e.data===1?'Pause':'Play';
   if(e.data===1){
@@ -259,6 +282,7 @@ function bindPlayer(){
  onError:e=>{
   if(token!==epoch)return;
   clearTimeout(skipTimer);
+  trace('Error '+e.data,indexOfPlayer(e.target));
   stopAwake('YT '+e.data);
   if(![2,5,100,101,150].includes(e.data)){label('YouTube error '+e.data);return}
   const failed=indexOfPlayer(e.target);i=failed;
@@ -271,13 +295,24 @@ function bindPlayer(){
  }})
 }
 window.onYouTubeIframeAPIReady=bindPlayer;
-function step(d){if(holding||!panel.hidden||!rows.length)return;if(!now.hidden)return openTrack(i+d);i=(i+d+rows.length)%rows.length;render()}
+function step(d,source='Key'){
+ if(holding||!panel.hidden||!rows.length)return;
+ if(now.hidden){i=(i+d+rows.length)%rows.length;render();return}
+ if(!ready){trace(source+' pending');return openTrack(i+d)}
+ clearTimeout(skipTimer);
+ const from=indexOfPlayer(player),target=from+d;
+ const wrap=target<0||target>=rows.length;
+ trace(source+(d>0?' next':' prev')+(wrap?' wrap':''),from);
+ // Keep manual wraparound without enabling looping on natural completion.
+ if(wrap)return openTrack(target);
+ if(d>0)player.nextVideo();else player.previousVideo()
+}
 input.oninput=()=>{i=0;render()};
 q('#back').onclick=()=>{reset();screen('list');render()};
-q('#next').onclick=()=>step(1);q('#prev').onclick=()=>step(-1);
-toggle.onclick=()=>{if(!ready)return openTrack(i);player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
+q('#next').onclick=()=>step(1,'Tap');q('#prev').onclick=()=>step(-1,'Tap');
+toggle.onclick=()=>{if(!ready)return openTrack(i);const pause=player.getPlayerState()===1;trace(pause?'Pause request':'Play request');pause?player.pauseVideo():player.playVideo()};
 function select(){if(panel.hidden)now.hidden?openTrack(i):toggle.click()}
-addEventListener('scrollDown',()=>step(1));addEventListener('scrollUp',()=>step(-1));
+addEventListener('scrollDown',()=>step(1,'Wheel'));addEventListener('scrollUp',()=>step(-1,'Wheel'));
 let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(holding||t<ignoreUntil||t-sideAt<250)return;sideAt=t;select()});
 addEventListener('keydown',e=>{
  if(!panel.hidden){if(e.key==='Escape')closePanel();return}
