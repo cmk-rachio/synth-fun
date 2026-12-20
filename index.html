@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B4"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B5"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -13,8 +13,23 @@ header{padding:5px 9px}header button{font:600 12px system-ui;padding:8px}
 #yt{display:block}#msg{height:26px;font:12px/26px system-ui;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px;color:#a7d4ff}
 iframe{height:calc(100% - 70px)}
 #mount{height:100%}#surface iframe{height:100%}#surface{height:calc(100% - 70px);min-height:200px}
+#brand{font-size:17px;letter-spacing:-.6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
+header{gap:4px}header small,header button{flex:none}
+#nickname{margin:3px 0 8px;width:100%;background:#29292d;font-size:18px}
+#greeting{position:fixed;inset:0;margin:auto;width:min(100vw,360px);height:min(100dvh,480px);background:radial-gradient(ellipse at 50% 15%,#153961,#071320 65%);display:grid;place-content:center;text-align:center;justify-items:center;padding:14px}
+#hello{font-size:27px;letter-spacing:-1px;white-space:normal;overflow-wrap:anywhere;line-height:1.08}
+#greeting p{margin:7px 0 18px;color:#cee4ff;font-size:15px}
+#greeting small{letter-spacing:1.5px;font-size:10px}
+#wave{display:flex;align-items:center;gap:5px;height:58px;margin-bottom:14px}
+#wave i{width:6px;background:#439aff;border-radius:6px;height:18px;animation:pulse 1s infinite alternate ease-in-out}
+#wave i:nth-child(even){height:36px;animation-delay:-.6s}
+#wave i:nth-child(3){height:52px;background:#b5dcff;animation-delay:-.3s}
+@keyframes pulse{to{transform:scaleY(.55)}}
+@media(prefers-reduced-motion:reduce){#wave i{animation:none}}
+#msg.greet{font-size:0;text-align:center}
+#msg.greet:before{content:attr(data-greeting);font-size:15px;font-weight:bold;color:#99ccff}
 </style>
-<main><header>synth fun <small id=count></small><button id="parent">Parent</button></header><input type=search placeholder="Find a song or artist" aria-label="Search this playlist"><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside></main>
+<main><header><span id=brand>synth fun</span><small id=count></small><button id="parent">Parent</button></header><input type=search placeholder="Find a song or artist" aria-label="Search this playlist"><section></section><div hidden id=now><div id=msg role=status></div><div id=surface><div id=mount></div></div><footer><button id=back>List</button><button id=prev>Prev</button><button id=toggle>Play</button><button id=next>Next</button></footer></div><aside hidden id=panel></aside><div id=greeting hidden><div id=wave aria-hidden=true><i></i><i></i><i></i><i></i><i></i></div><b id=hello></b><p>What should we play?</p><small>VOICE PREVIEW</small></div></main>
 <script>
 const tracks=[
 ['QLrRIo26tLY','California Soul (Diplo Remix)','Marlena Shaw'],
@@ -103,11 +118,49 @@ q('#parent').onclick=()=>{
  mode=localStorage.getItem(pinKey)?'check':'new';keypad(mode==='new'?'Set parent PIN':'Parent PIN')
  }catch{unavailable()}
 };
+const nameKey='synth-display-name';
+let nickname='',holding=false,holdTimer,ignoreUntil=0;
+try{nickname=localStorage.getItem(nameKey)||''}catch{}
+function personalize(){
+ q('#brand').textContent=nickname?nickname+'’s mix':'synth fun';
+ q('#hello').textContent=nickname?'Hey, '+nickname+'!':'Hey there!';
+}
+personalize();
+function editName(){
+ mode='name';arm();
+ panel.innerHTML='<b>Display name</b><p>Saved on this device only.</p><input id="nickname" aria-label="Display name" placeholder="First name" maxlength="12" autocomplete="off" autocapitalize="words"><button class="hot" id="saveName">Save</button><button id="cancelName">Cancel</button>';
+ const field=q('#nickname');
+ field.value=nickname;
+ field.oninput=arm;
+ field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();q('#saveName').click()}};
+ q('#cancelName').onclick=menu;
+ q('#saveName').onclick=()=>{
+  const value=field.value.trim().slice(0,12);
+  try{localStorage.setItem(nameKey,value)}catch{q('#panel p').textContent='Could not save on this device.';return}
+  nickname=value;personalize();closePanel()
+ };
+ panel.scrollTop=0;field.focus();
+}
+function endGreeting(){
+ if(!holding)return;
+ holding=false;ignoreUntil=Date.now()+400;clearTimeout(holdTimer);
+ q('#greeting').hidden=true;msg.classList.remove('greet')
+}
+addEventListener('longPressStart',()=>{
+ if(holding||!panel.hidden||document.hidden)return;
+ holding=true;
+ if(now.hidden)q('#greeting').hidden=false;
+ else{msg.dataset.greeting=q('#hello').textContent;msg.classList.add('greet')}
+ holdTimer=setTimeout(endGreeting,10000)
+});
+addEventListener('longPressEnd',endGreeting);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endGreeting()});
 function menu(){
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent · YouTube</b><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button id=personalize>Display name</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
+ q('#personalize').onclick=editName;
  q('#change').onclick=()=>{mode='new';keypad('Set new PIN')};q('#done').onclick=closePanel
 }
 const lastKey='synth-b3-state';
@@ -218,14 +271,14 @@ function bindPlayer(){
  }})
 }
 window.onYouTubeIframeAPIReady=bindPlayer;
-function step(d){if(!panel.hidden||!rows.length)return;if(!now.hidden)return openTrack(i+d);i=(i+d+rows.length)%rows.length;render()}
+function step(d){if(holding||!panel.hidden||!rows.length)return;if(!now.hidden)return openTrack(i+d);i=(i+d+rows.length)%rows.length;render()}
 input.oninput=()=>{i=0;render()};
 q('#back').onclick=()=>{reset();screen('list');render()};
 q('#next').onclick=()=>step(1);q('#prev').onclick=()=>step(-1);
 toggle.onclick=()=>{if(!ready)return openTrack(i);player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
 function select(){if(panel.hidden)now.hidden?openTrack(i):toggle.click()}
 addEventListener('scrollDown',()=>step(1));addEventListener('scrollUp',()=>step(-1));
-let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(t-sideAt<250)return;sideAt=t;select()});
+let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(holding||t<ignoreUntil||t-sideAt<250)return;sideAt=t;select()});
 addEventListener('keydown',e=>{
  if(!panel.hidden){if(e.key==='Escape')closePanel();return}
  if(e.key==='Enter'&&document.activeElement?.tagName==='BUTTON')return;
