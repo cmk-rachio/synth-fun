@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B21"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B22"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -203,27 +203,39 @@ async function pairPhone(){
   if(!active())return;
   const peer=session.peer=new window.Peer(box.id,{secure:true});
   session.timer=setTimeout(fail,15000);
-  peer.on('error',fail);
+  peer.on('error',e=>{
+   if(!session.shown||peer.destroyed||e.type==='network'||e.type==='server-error')fail()
+  });
   peer.on('open',()=>{
    if(!active())return;
    clearTimeout(session.timer);clearTimeout(lockTimer);lockTimer=setTimeout(closePanel,300000);
-   const qr=window.qrcode(0,'M');qr.addData(pairRoot+'parent.html#'+key);qr.make();
+   session.shown=true;
+   const qr=window.qrcode(0,'M');qr.addData(pairRoot+'parent.html?v=22#'+key);qr.make();
    q('#pairNote').textContent='Scan with phone · 5 min';
    q('#pairCode').innerHTML=qr.createSvgTag(4,16);
   });
   peer.on('connection',conn=>{
-   conn.on('data',async packet=>{
+   async function receiveSelection(packet,backup){
     if(!active()||session.received)return;
     let selected;
     try{selected=await box.read(packet)}catch{return}
     if(!active()||session.received||!Array.isArray(selected)||!selected.length||selected.length>50||
        !selected.every(x=>x&&validList(x.id)&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=100))return;
     session.received=true;
-    const ack=await box.seal('received');
-    if(!active())return;
-    conn.send(ack);session.timer=setTimeout(()=>{if(pairing===session)stopPair()},1800);
-    reviewLists(selected)
-   })
+    reviewLists(selected);
+    session.timer=setTimeout(()=>{if(pairing===session)stopPair()},6000);
+    try{
+     const ack=await box.seal('received');
+     if(pairing!==session)return;
+     if(backup){
+      const reply=peer.connect(conn.peer,{reliable:true,metadata:{receipt:ack}});
+      reply?.on('error',()=>{})
+     }else conn.send(ack)
+    }catch{} // A failed receipt must not discard the local review.
+   }
+   conn.on('error',()=>{});
+   conn.on('data',packet=>receiveSelection(packet,false));
+   if(conn.metadata?.selection)receiveSelection(conn.metadata.selection,true)
   })
  }catch{fail()}
 }
@@ -1118,7 +1130,7 @@ function catalogTest(){
 }
 function menu(){
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B21</button><button id=parentLists>Manage playlists</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B22</button><button id=parentLists>Manage playlists</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;

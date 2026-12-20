@@ -2,11 +2,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0 auto;background:#0d131c;color:#f5f8ff;font:16px/1.45 system-ui;max-width:540px;padding:30px 20px 80px}small{color:#80bcff;font-weight:700;letter-spacing:.12em}h1{font-size:29px;line-height:1.13;margin:10px 0 16px}p{color:#b9cade}button,label,input{font:inherit;border-radius:12px;border:none}button{background:#80bcff;color:#07101a;font-weight:700;padding:14px;width:100%;cursor:pointer}button:disabled{opacity:.58}label{display:flex;gap:14px;padding:14px;margin:6px 0;background:#1a2534;align-items:center;overflow-wrap:anywhere}label:has(:checked){outline:2px solid #80bcff}input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#80bcff}input[type=search]{width:100%;padding:12px;background:#24354a;color:white}#send{position:sticky;bottom:12px;margin-top:12px}#note{color:#a6d3ff} [hidden]{display:none}
 </style>
-<main><small>SYNTH AUTO / PARENT</small><h1>Choose playlists</h1>
+<main><small>SYNTH AUTO / PARENT · B22</small><h1>Choose playlists</h1>
 <p id=note role=status>Open Parent → Manage playlists on the Rabbit and scan the code.</p>
 <button id=login hidden>Connect YouTube</button>
 <div id=pick hidden><input type=search id=filter placeholder="Find a playlist" aria-label="Find a playlist"><div id=options></div><button id=send disabled>Send to Rabbit</button></div>
-<p id=info>Only playlists you own are listed. Private lists may not play on the Rabbit. Future playlist changes are included. Google access is read-only. Only selected names and playlist IDs go to the paired device.</p>
+<p id=info>Only playlists you own are listed. Private lists may not play on the Rabbit. Future playlist changes are included. Google access is read-only. Only selected names and playlist IDs are sent. If direct delivery stalls, PeerJS carries the encrypted selection.</p>
 </main>
 <script src="pair/peer.js"></script><script src="pair/channel.js"></script>
 <script>
@@ -26,7 +26,7 @@ function end(message){
 addEventListener('pagehide',()=>end('Scan a new code to connect again.'));
 function enabled(){
  if(finished)return;
- send.disabled=!selected.size;
+ send.disabled=sending||!selected.size;
  send.textContent=selected.size?'Send '+selected.size+' to Rabbit':'Choose playlists';
 }
 function addItem(x){
@@ -52,7 +52,7 @@ async function receive(result){
    const args=new URLSearchParams({part:'snippet,status',mine:'true',maxResults:'50',fields:'nextPageToken,items(id,snippet(title),status(privacyStatus))'});
    if(next)args.set('pageToken',next);
    const r=await fetch('https://www.googleapis.com/youtube/v3/playlists?'+args,{headers:{Authorization:'Bearer '+result.access_token},cache:'no-store',credentials:'omit',redirect:'error'});
-   if(!r.ok)throw Error();
+   if(!r.ok)return retry('YouTube returned '+r.status+'. Check account permissions and retry.');
    const page=await r.json();if(finished)return;
    for(const x of page.items||[])if(!seen.has(x.id)){seen.add(x.id);addItem(x)}
    next=page.nextPageToken
@@ -67,7 +67,7 @@ function connect(){
  script.onerror=()=>end('Google sign-in unavailable. Scan again in Safari or Chrome.');
  script.onload=()=>{
   if(finished)return;
-  note('Connected to the Rabbit. Sign in with the parent account.');login.hidden=false;
+  note('Sign in with the parent account. Leave the Rabbit QR screen open.');login.hidden=false;
   login.onclick=()=>{
    login.disabled=true;
    try{
@@ -80,26 +80,77 @@ function connect(){
  };
  document.head.append(script)
 }
+let sending=false;
+function pending(value){
+ sending=value;
+ for(const c of el('options').querySelectorAll('input'))c.disabled=value;
+ enabled()
+}
+function release(){
+ clearTimeout(waiting);
+ const old=peer;peer=null;conn=null;old?.destroy()
+}
+async function transfer(){
+ if(finished||sending||!selected.size)return;
+ pending(true);note('Connecting to the Rabbit…');
+ let stage='service';
+ function fail(reason){
+  if(finished||!sending)return;
+  release();pending(false);note(reason+' Your selections are still here. Check the Rabbit before retrying.')
+ }
+ function timeout(){
+  fail(stage==='service'?'Pairing service not reached.':stage==='direct'?'Could not reach the Rabbit.':'No receipt from the Rabbit.')
+ }
+ try{
+  const packet=await channel.seal([...selected.values()]);
+  if(finished)return;
+  const current=peer=new Peer({secure:true});
+  const active=()=>!finished&&sending&&peer===current;
+  waiting=setTimeout(timeout,16000);
+  const receipt=async data=>{
+   try{if(await channel.read(data)==='received'&&active())end('Received. Tap Approve on the Rabbit to finish.')}catch{}
+  };
+  current.on('connection',reply=>{
+   if(!active()||reply.peer!==channel.id)return;
+   if(reply.metadata?.receipt)receipt(reply.metadata.receipt)
+  });
+  current.on('error',err=>{
+   if(!active())return;
+   if(err.type==='peer-unavailable')return fail('Rabbit code unavailable. Check that the QR screen is still open.');
+   if(stage==='service')return fail('Pairing service unavailable ('+(err.type||'network')+').');
+   if(stage==='direct')fallback()
+  });
+  function fallback(){
+   if(!active()||stage!=='direct')return;
+   stage='receipt';clearTimeout(waiting);waiting=setTimeout(timeout,14000);
+   note('Trying an encrypted backup transfer…');
+   try{
+    // PeerJS delivers offer metadata before a WebRTC data channel opens.
+    const backup=current.connect(channel.id,{reliable:true,metadata:{selection:packet}});
+    backup?.on('data',receipt);
+    backup?.on('error',()=>{})
+   }catch{fail('Backup transfer unavailable.')}
+  }
+  current.on('open',()=>{
+   if(!active()||stage!=='service')return;
+   stage='direct';clearTimeout(waiting);waiting=setTimeout(fallback,5500);
+   note('Sending to the Rabbit…');
+   try{
+    conn=current.connect(channel.id,{reliable:true});
+    conn.on('error',fallback);conn.on('data',receipt);
+    conn.on('open',()=>{if(active()&&stage==='direct')conn.send(packet)})
+   }catch{fallback()}
+  })
+ }catch{fail('Could not start an encrypted transfer.')}
+}
 async function init(){
  if(!/^[a-zA-Z0-9_-]{22}$/.test(fragment))return;
- note('Connecting to the Rabbit…');
- const fail=()=>{if(!finished)end('Connection lost. Check the Rabbit for a review screen or scan a new code.')};
+ note('Loading Google sign-in…');
  try{
-  channel=await synthPair(fragment);peer=new Peer({secure:true});
-  waiting=setTimeout(fail,20000);peer.on('error',fail);
-  peer.on('open',()=>{
-   if(conn||finished)return;
-   conn=peer.connect(channel.id,{reliable:true});
-   conn.on('error',fail);conn.on('close',fail);
-   conn.on('open',()=>{clearTimeout(waiting);waiting=setTimeout(fail,300000);connect()});
-   conn.on('data',async data=>{try{if(await channel.read(data)==='received')end('Received. Tap Approve on the Rabbit to finish.')}catch{}})
-  });
-  send.onclick=async()=>{
-   if(!selected.size||!conn?.open)return;
-   send.disabled=true;
-   try{conn.send(await channel.seal([...selected.values()]));note('Sending…');clearTimeout(waiting);waiting=setTimeout(fail,12000)}catch{fail()}
-  }
- }catch{fail()}
+  channel=await synthPair(fragment);
+  send.onclick=transfer;
+  connect()
+ }catch{end('Pairing code unreadable. Scan a new code in Chrome or Safari.')}
 }
 init()
 </script></html>
