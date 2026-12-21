@@ -27,7 +27,7 @@ store['synth9-limit']='35'
  const fail=data=>ev.onError({target:p,data}),state=data=>ev.onStateChange({target:p,data}),title=()=>q('#msg').textContent
  q('section button').click();ev.onReady({target:p});p.state=-1
  w.document.querySelectorAll('section button')[8].click()
- assert.equal(call[1][0],'00000000008');assert.equal(call[1].length,12)
+ assert.equal(call[1][0],'00000000008');assert.equal(call[1].length,50)
  const initial=call;state(-1);await wait(110);state(3);await wait(110)
  assert.equal(call,initial);assert.doesNotMatch(title(),/Retry|Slow/);assert.equal(q('#toggle').textContent,'Play')
  fail(150);fail(150);state(0);await wait(30)

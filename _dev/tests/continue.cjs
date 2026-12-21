@@ -18,7 +18,7 @@ async function enter(pin='1234'){
  for(const k of pin)Array.from(w.document.querySelectorAll('#pad button')).find(b=>b.textContent===k).click()
  await wait(350);q('#premiumTest').click()
 }
-store['synth-playlists-v1']=JSON.stringify([{id:'PL1234567890000',name:'Hidden',visible:false,songs:[['aaaaaaaaaaa','Secret','A']],saved:Date.now()},{id:'PL1234567890001',name:'Sample',visible:true,saved:Date.now(),songs:Array.from({length:80},(_,j)=>[String(j).padStart(11,'0'),'Title '+j,'B'])}])
+store['synth-playlists-v1']=JSON.stringify([{id:'PL1234567890000',name:'Hidden',visible:false,songs:[['aaaaaaaaaaa','Secret','A']],saved:Date.now()},{id:'PL1234567890001',name:'Sample',visible:true,saved:Date.now(),songs:Array.from({length:160},(_,j)=>[String(j).padStart(11,'0'),'Title '+j,'B'])}])
 store['synth9-limit']='35'
 ;(async()=>{
  await boot()
@@ -29,23 +29,26 @@ store['synth9-limit']='35'
  q('section button').click()
  const run=async(first)=>{
   const initial=call
-  assert.equal(initial[0],'load');assert.deepEqual([...initial[1]].map(Number),Array.from({length:12},(_,j)=>first+j))
+  assert.equal(initial[0],'load');assert.deepEqual([...initial[1]].map(Number),Array.from({length:50},(_,j)=>first+j))
   p.getPlaylist=()=>initial[1]
-  for(let slot=0;slot<12;slot++){n=slot;
+  for(let slot=0;slot<50;slot++){n=slot;
    state(1);assert.equal(call,initial);assert.equal(q('#msg').textContent,'Title '+(first+n))
+   if(first===51&&slot===0){
+    const log=JSON.parse(w.localStorage.getItem('synth-b6-events'))
+    assert(log.some(t=>t.includes('#52  Playing 1/50')))
+    assert(!log.some(t=>t.includes('#52  Single song')))
+   }
    state(0);await wait(30)
-   if(slot<11)assert.equal(call,initial)
+   if(slot<49)assert.equal(call,initial)
   }
  }
  await run(0)
- assert.equal(call[1][0],'00000000012')
- fail(2);ev.onReady({target:p});assert.equal(p.id,'00000000012');fail(2);await wait(40)
- await run(13)
- await run(25)
- assert.equal(call[1][0],'00000000037')
+ assert.equal(call[1][0],'00000000050')
+ fail(2);ev.onReady({target:p});assert.equal(p.id,'00000000050');fail(2);await wait(40)
+ await run(51)
  const log=JSON.parse(w.localStorage.getItem('synth-b6-events'))
- assert(log.some(t=>t.includes('#14  Playing 1/12')))
- assert(log.some(t=>t.includes('#25  Playing 12/12')))
- assert(!log.some(t=>t.includes('#14  Single song')))
- console.log('Passed 1–12, failed #13 isolated once, fresh 14–25 and 26–37 without intervening requests, player slot logs')
+ assert(log.some(t=>t.includes('#101  Playing 50/50')))
+ await run(101)
+ assert.deepEqual([...call[1]].map(Number),Array.from({length:9},(_,j)=>151+j))
+ console.log('Passed 1–50, failed #51 isolated once, full queues 52–101 and 102–151, final nine songs')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())

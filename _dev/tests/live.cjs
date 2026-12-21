@@ -69,7 +69,7 @@ async function pair(pin){
  r('section button').click();r('section button').click();events.onReady({target:player});events.onStateChange({target:player,data:1})
  await wait(140)
  const recent=await (await fetch(base+'/recent',{headers:{'X-Synth-CLI':'1'}})).text()
- assert.match(recent,/#01 +Playing 1\/12/);assert(!recent.includes('Private'));assert(!recent.includes('1234'))
+ assert.match(recent,/#01 +Playing 1\/50/);assert(!recent.includes('Private'));assert(!recent.includes('1234'))
  assert(!JSON.stringify(packets).includes('Private'))
  assert.match(recent,/Screen released/)
  assert.equal(recent.match(/Screen awake/g).length,2)
