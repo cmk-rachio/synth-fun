@@ -29,23 +29,23 @@ store['synth9-limit']='35'
  q('section button').click()
  const run=async(first)=>{
   const initial=call
-  assert.equal(initial[0],'load');assert.deepEqual([...initial[1]].map(Number),Array.from({length:6},(_,j)=>first+j))
+  assert.equal(initial[0],'load');assert.deepEqual([...initial[1]].map(Number),Array.from({length:12},(_,j)=>first+j))
   p.getPlaylist=()=>initial[1]
-  for(let slot=0;slot<6;slot++){n=slot;
+  for(let slot=0;slot<12;slot++){n=slot;
    state(1);assert.equal(call,initial);assert.equal(q('#msg').textContent,'Title '+(first+n))
    state(0);await wait(30)
-   if(slot<5)assert.equal(call,initial)
+   if(slot<11)assert.equal(call,initial)
   }
  }
  await run(0)
- assert.equal(call[1][0],'00000000006')
- fail(2);ev.onReady({target:p});assert.equal(p.id,'00000000006');fail(2);await wait(40)
- await run(7)
+ assert.equal(call[1][0],'00000000012')
+ fail(2);ev.onReady({target:p});assert.equal(p.id,'00000000012');fail(2);await wait(40)
  await run(13)
- assert.equal(call[1][0],'00000000019')
+ await run(25)
+ assert.equal(call[1][0],'00000000037')
  const log=JSON.parse(w.localStorage.getItem('synth-b6-events'))
- assert(log.some(t=>t.includes('#08  Playing 1/6')))
- assert(log.some(t=>t.includes('#13  Playing 6/6')))
- assert(!log.some(t=>t.includes('#08  Single song')))
- console.log('Passed 1–6, failed #7 isolated once, fresh 8–13 and 14–19 without intervening requests, player slot logs')
+ assert(log.some(t=>t.includes('#14  Playing 1/12')))
+ assert(log.some(t=>t.includes('#25  Playing 12/12')))
+ assert(!log.some(t=>t.includes('#14  Single song')))
+ console.log('Passed 1–12, failed #13 isolated once, fresh 14–25 and 26–37 without intervening requests, player slot logs')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())
