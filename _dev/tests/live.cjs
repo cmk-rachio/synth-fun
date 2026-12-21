@@ -53,14 +53,12 @@ async function pair(pin){
   const timer=w.setTimeout.bind(w)
   w.setTimeout=(f,t,...args)=>{if(t===3600000)expire=f;return timer(f,t,...args)}
   w.HTMLElement.prototype.scrollIntoView=()=>{}
-  const interval=w.setInterval.bind(w)
-  w.setInterval=(fn,ms,...a)=>interval(fn,ms===10000?40:ms,...a)
   let count=0
   Object.defineProperty(w.navigator,'wakeLock',{value:{async request(){
    const lock=new w.EventTarget()
    lock.release=async()=>lock.dispatchEvent(new w.Event('release'))
    if(++count===1)w.setTimeout(()=>lock.release(),10)
-   return lock
+   w.lastLock=lock;return lock
   }}})
   w.Peer=Peer;w.fetch=async()=>({ok:true,text:async()=>read('index.html')})
   w.YT={Player:class{constructor(id,o){events=o.events;player=this}loadPlaylist(ids,pos){this.ids=ids;this.pos=pos}getPlaylistIndex(){return this.pos}getPlaylist(){return this.ids}destroy(){}getVolume(){return 30}}}
@@ -77,6 +75,7 @@ async function pair(pin){
  assert.equal(recent.match(/Screen awake/g).length,2)
  offline=true
  Object.defineProperty(rabbit.document,'hidden',{value:true,configurable:true})
+ await rabbit.lastLock.release()
  rabbit.document.dispatchEvent(new rabbit.Event('visibilitychange'))
  await wait(80)
  assert.match(m('#build').textContent,/MAC OFFLINE/)
@@ -86,6 +85,7 @@ async function pair(pin){
  await wait(100)
  const replay=await (await fetch(base+'/recent',{headers:{'X-Synth-CLI':'1'}})).text()
  assert.match(replay,/App hidden/)
+ assert.equal(replay.match(/Screen awake/g).length,2)
  Object.defineProperty(rabbit.document,'hidden',{value:false})
  r('#back').click();r('#up').click();await enter('1234')
  assert(peer.destroyed);assert.equal(r('#parent').textContent,'Parent')
