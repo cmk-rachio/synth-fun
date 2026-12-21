@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B45"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B46"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -86,6 +86,9 @@ header{gap:4px}header small,header button{flex:none}
 section.directory button{font-size:16px;gap:9px;padding:7px 10px}
 section.directory small{font:21px system-ui;width:25px;text-align:center}
 section.directory em{font-size:12px}
+#continueSong{border-bottom:1px solid #24436a}
+#continueSong:not(.active):not(:hover){background:#102039;color:#a7d4ff}
+#continueSong b{font-size:15px}
 section.directory b{white-space:normal;overflow-wrap:anywhere;line-height:19px}
 #pairScreen{text-align:center;font-size:14px}
 #pairCode svg{display:block;width:min(100%,188px);height:auto;margin:4px auto;background:white}
@@ -162,13 +165,75 @@ function playlistIdFrom(text){
  }catch{}
  return ''
 }
+// Keep one local bookmark. Resolve it against the current library on every use.
+const bookmarkKey='synth-continue-v1';
+let bookmark=null,saveTimer,resumeSeconds=0;
+try{bookmark=JSON.parse(localStorage.getItem(bookmarkKey))}catch{}
+function storeBookmark(value){
+ bookmark=value;
+ try{if(value)localStorage.setItem(bookmarkKey,JSON.stringify(value));else localStorage.removeItem(bookmarkKey)}catch{}
+}
+function saveProgress(){
+ if(!ready||now.hidden||testPlayback||nativeQueue||browse?.failed||!rows[i])return;
+ if(browse?.snapshot&&!browse.started)return;
+ const id=rows[i][0];
+ if(linked&&linked.visible!==true)return;
+ const seconds=Math.floor(player?.getCurrentTime?.()||0);
+ if(!Number.isSafeInteger(seconds)||seconds<0)return;
+ const value={shelf,link:linked?.id||'',id,index:i,seconds};
+ if(JSON.stringify(value)!==JSON.stringify(bookmark))storeBookmark(value)
+}
+function stopSaving(flush=false){
+ if(saveTimer!=null&&flush)saveProgress();
+ clearInterval(saveTimer);saveTimer=null
+}
+function startSaving(){
+ stopSaving();saveProgress();
+ saveTimer=setInterval(()=>{if(playing&&player?.getPlayerState?.()===1)saveProgress()},5000)
+}
+function resumeItem(){
+ const b=bookmark;
+ if(!b||!Number.isSafeInteger(b.seconds)||b.seconds<0||!Number.isSafeInteger(b.index)||b.index<0||!/^[-_a-zA-Z0-9]{11}$/.test(b.id))return;
+ const source=links.find(l=>l.visible===true&&l.id===b.link);
+ let song;
+ if(b.shelf==='songs'){
+  if(!source||unavailableIds.get(b.id)>Date.now())return;
+  if(source.songs){
+   song=source.songs.find(t=>t[0]===b.id);
+   if(!song)return
+  }
+ }else{
+  if(b.link||!['mix','stars','recent'].includes(b.shelf))return;
+  if(b.shelf==='stars'&&!favorites.includes(b.id)||b.shelf==='recent'&&!recents.includes(b.id))return;
+  song=tracks.find(t=>t[0]===b.id);if(!song)return
+ }
+ const time=Math.floor(b.seconds/60)+':'+String(b.seconds%60).padStart(2,'0');
+ return {key:'continue',name:'Continue listening',info:time+' · '+(song?.[1]||source.name),source}
+}
+function continueSong(b){
+ if(!b||b!==bookmark||!now.hidden||!panel.hidden||document.hidden)return;
+ const pos=rows[b.index]?.[0]===b.id?b.index:rows.findIndex(t=>t[0]===b.id);
+ if(pos<0||linked&&skipKnown(pos)){storeBookmark(null);feedback('Song unavailable');return}
+ openTrack(pos,false,1,b.seconds)
+}
 function showLists(){
  const items=links.filter(x=>x.visible===true).map(x=>({name:x.name,info:x.songs?x.songs.length+' songs':'YouTube Music',link:x}));
  for(const [key,name,count] of [['mix',nickname?nickname+'’s mix':'My mix',tracks.length],['stars','Favorites',favorites.length],['recent','Recent',recents.length]])
   items.push({key,name,info:count+(count===1?' song':' songs')});
  choices=items.filter(x=>norm(x.name).includes(norm(input.value)));
- homeIndex=Math.max(0,Math.min(homeIndex,choices.length-1));
  q('#count').textContent=nickname?'':choices.length+(choices.length===1?' list':' lists');
+ if(!input.value&&bookmark){
+  const resume=resumeItem();
+  if(resume){
+   if(lastChoice){
+    const prior=choices.findIndex(x=>x.link?x.link.id===lastChoice:x.key===lastChoice);
+    homeIndex=prior+1
+   }
+   choices.unshift(resume)
+  }else storeBookmark(null)
+ }
+ lastChoice=null;
+ homeIndex=Math.max(0,Math.min(homeIndex,choices.length-1));
  list.replaceChildren();
  choices.forEach((item,n)=>{
   const b=document.createElement('button');
@@ -176,17 +241,24 @@ function showLists(){
   b.innerHTML='<small></small><span><b></b><em></em></span>'+'›';
   b.querySelector('small').textContent=item.link?'♫':item.key==='stars'?'★':item.key==='recent'?'◷':'♪';
   b.querySelector('b').textContent=item.name;b.querySelector('em').textContent=item.info;
+  if(item.key==='continue'){b.id='continueSong';b.querySelector('small').textContent='▶';b.title=item.info}
   b.onclick=()=>chooseList(n);list.append(b)
  });
  if(!choices.length)list.innerHTML='<p>No playlists found.</p>';
  list.children[homeIndex]?.scrollIntoView({block:'nearest'})
 }
-let directoryQuery='',browse=null;
+let directoryQuery='',browse=null,lastChoice=null;
 const titleCache=new Map();
 function chooseList(n){
  const item=choices[n];
  if(!item||voice||holding||!panel.hidden||!now.hidden)return;
  homeIndex=n;directoryQuery=input.value;input.blur();
+ lastChoice=item.link?.id||item.key;
+ if(item.key==='continue'){
+  const current=resumeItem();if(!current)return render();
+  if(current.source)return openSongs(current.source,bookmark);
+  tabChange(bookmark.shelf);return continueSong(bookmark)
+ }
  if(!item.link)return tabChange(item.key);
  openSongs(item.link)
 }
@@ -198,13 +270,13 @@ function leaveSongs(){
  const old=browse;browse=null;linked=null;
  if(old){clearTimeout(old.searchTimer);old.controller.abort();stopCue(old)}
 }
-function openSongs(link){
+function openSongs(link,resume=null){
  leaveSongs();dismissOffer();clearVoiceNote();
  linked=link;shelf='songs';nativeQueue=false;input.value='';i=0;
  const job=browse={songs:[],controller:new AbortController(),loading:true};
  if(link.songs){
   job.loading=false;job.snapshot=true;job.songs=link.songs.map((t,n)=>[...t,n]);
-  render();return
+  render();if(resume)continueSong(resume);return
  }
  render();
  const current=()=>browse===job&&job.loading;
@@ -219,7 +291,7 @@ function openSongs(link){
    })
   }
   render();
-  if(job.songs.length)loadTitles(job)
+  if(job.songs.length){loadTitles(job);if(resume)continueSong(resume)}
  }
  function read(p){
   if(!current())return;
@@ -367,7 +439,7 @@ function availableFrom(pos,d=1){
 }
 let silentTimer;
 function cancelSilence(){clearInterval(silentTimer);silentTimer=null}
-function checkSilentStart(p,pos){
+function checkSilentStart(p,pos,offset=0){
  cancelSilence();
  const job=browse,token=epoch;
  let since=Date.now(),time=0,loaded=0,logged=false;
@@ -390,7 +462,7 @@ function checkSilentStart(p,pos){
   if(elapsed<(uncertain?45000:25000))return;
   cancelSilence();
   if(!job.single){
-   trace('Queue stalled '+state,pos);job.direct=true;reset();openTrack(pos,true);return
+   trace('Queue stalled '+state,pos);job.direct=true;reset();openTrack(pos,true,1,offset);return
   }
   trace('Single stalled '+state,pos);
   const next=availableFrom(pos+1);
@@ -427,15 +499,19 @@ function finishBlock(source){
 }
 function watchBoundary(p){
  stopBoundary();
- if(browse.end>=rows.length)return;
+ if(browse.single&&browse.end>=rows.length)return;
  boundaryPoll=setInterval(()=>{
   if(!ready||player!==p||!browse?.started||browse.failed||now.hidden||document.hidden||advanceTimer!=null)return;
   const state=p.getPlayerState?.();
-  if(state===1&&indexOfPlayer(p)===browse.end-1)browse.lastPlayed=browse.end-1;
+  if(state===1){
+   const actual=indexOfPlayer(p,true);
+   browse.lastPlayed=actual;
+   if(actual!==i){i=actual;label(rows[i][1]);saveProgress();trace('Title synced',i)}
+  }
   if(state===0)finishBlock('poll')
  },1000)
 }
-function playBlock(p,pos){
+function playBlock(p,pos,offset=0){
  stopBoundary();browse.lastPlayed=null;
  browse.started=false;
  browse.single=!!browse.direct;
@@ -443,7 +519,7 @@ function playBlock(p,pos){
  if(browse.single){
   browse.block=pos;browse.end=pos+1;
   startRequested=true;trace('Single song',pos);
-  watchBoundary(p);checkSilentStart(p,pos);p.loadVideoById(rows[pos][0]);return
+  watchBoundary(p);checkSilentStart(p,pos);p.loadVideoById(rows[pos][0],offset);return
  }
  const longList=rows.length>50,queueSize=longList?12:rows.length;
  browse.block=longList?pos:0;
@@ -455,7 +531,7 @@ function playBlock(p,pos){
  const ids=positions.map(k=>rows[k][0]);
  trace('Queue '+ids.length,pos);
  startRequested=true;
- watchBoundary(p);checkSilentStart(p,pos);p.loadPlaylist(ids,positions.indexOf(pos),0)
+ watchBoundary(p);checkSilentStart(p,pos,offset);p.loadPlaylist(ids,positions.indexOf(pos),offset)
 }
 function syncLinked(p){
  if(browse.snapshot)return;
@@ -467,6 +543,7 @@ function syncLinked(p){
 // Only remember a silent queue for the next manual selection, in memory.
 let retryOnSelect=null;
 function backToSongs(){
+ stopSaving(true);
  liveEvent('Back',i+1);
  if(browse?.snapshot&&ready&&!browse.single&&!browse.started&&!browse.failed&&player?.getPlayerState?.()!==1){
   retryOnSelect=rows[i]?.[0];trace('Left before start',i)
@@ -1097,7 +1174,7 @@ function liveEvent(event,position=0){
  const s=live;
  if(!s?.approved)return;
  if(Date.now()>=s.expires||!s.conn.open)return endLive(s);
- try{s.conn.send({event,position,build:'B45',seq:++s.seq})}catch{endLive(s)}
+ try{s.conn.send({event,position,build:'B46',seq:++s.seq})}catch{endLive(s)}
 }
 function liveSetup(){
  if(live){endLive();return}
@@ -1586,7 +1663,7 @@ function premiumTest(){
 function menu(){
  premiumMove=null;
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B45</button><button id=parentLists>Manage playlists</button><button id=liveLog>Live logs</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B46</button><button id=parentLists>Manage playlists</button><button id=liveLog>Live logs</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
@@ -1616,6 +1693,7 @@ function note(event){
  try{localStorage.setItem(lastKey,event+' · '+seconds+'s · '+lockState)}catch{}
 }
 function stopAwake(event){
+ stopSaving(['Paused','Hidden','Page left'].includes(event));
  playing=false;clearInterval(heartbeat);note(event);
  const old=held;held=null;
  if(old)old.release().catch(()=>{});
@@ -1674,6 +1752,7 @@ function discardPlayer(){
  player?.destroy?.();player=null;surface.innerHTML='<div id="mount"></div>'
 }
 function reset(keepPlayer=false){
+ resumeSeconds=0;
  stopBoundary();
  dismissOffer();
  finishVoice("",true);restoreTitle();
@@ -1682,7 +1761,8 @@ function reset(keepPlayer=false){
  if(!keepPlayer)discardPlayer();
  toggle.textContent='Play'
 }
-function openTrack(j,skipping=false,direction=1){
+function openTrack(j,skipping=false,direction=1,offset=0){
+ stopSaving();
  if(now.hidden&&rows[j])liveEvent('Selected',linked?rows[j][3]+1:j+1);
  if(!rows.length)return;
  const previousRows=rows,recovering=browse?.failed;
@@ -1728,7 +1808,7 @@ function openTrack(j,skipping=false,direction=1){
   player.playVideoAt(target);return
  }
  const reuse=prepared&&!testPlayback?.tap;
- reset(reuse);prepared=false;started=Date.now();lockState='off';note('Connecting');label('Connecting to YouTube…');
+ reset(reuse);resumeSeconds=offset;prepared=false;started=Date.now();lockState='off';note('Connecting');label('Connecting to YouTube…');
  watchdog=setTimeout(()=>{if(!ready){
   if(testPlayback?.tap){reset();label('Timed out · tap Play')}
   else label('Offline? Tap Play to retry')
@@ -1736,12 +1816,24 @@ function openTrack(j,skipping=false,direction=1){
  if(reuse){if(primed)startQueue(player,epoch);return}
  if(window.YT?.Player)bindPlayer()
 }
-function indexOfPlayer(p){
+function indexOfPlayer(p,playingNow=false){
  if(testPlayback?.tap)return 0;
  const n=p.getPlaylistIndex?.();
  if(browse?.single)return browse.block;
  if(browse?.snapshot){
-  return browse.positions?.[n]??i
+  // The iframe may omit IDs or report its new slot before metadata settles.
+  // Only match within this queue. A stale URL must never identify a failed song.
+  const positions=browse.positions||[],expected=positions[n]??i;
+  const match=id=>rows[expected]?.[0]===id?expected:positions.find(k=>rows[k][0]===id);
+  if(playingNow&&p.getVideoUrl){
+   try{
+    const id=new URL(p.getVideoUrl()).searchParams.get('v');
+    const actual=id&&match(id);
+    if(Number.isInteger(actual))return actual
+   }catch{}
+  }
+  const id=p.getPlaylist?.()?.[n];
+  return (id?match(id):undefined)??expected
  }
  if(linked)return Number.isInteger(n)&&n>=0&&n<rows.length?n:0;
  const id=p.getPlaylist?.()?.[n];
@@ -1762,6 +1854,7 @@ function retrySelected(pos){
 function startQueue(p,token){
  if(ready||now.hidden||token!==epoch)return;
  if(document.hidden){reset();label('Tap Play to start');return}
+ const offset=resumeSeconds;resumeSeconds=0;
  startRequested=!testPlayback?.tap;
  ready=true;if(level!==null||limit<100)setLevel(level??readLevel());clearTimeout(watchdog);label(rows[i][1]);
  if(testPlayback?.tap){
@@ -1769,14 +1862,14 @@ function startQueue(p,token){
   label('Starting…');p.playVideo()
  }else if(linked){
   trace('Linked playlist');
-  if(browse.snapshot)playBlock(p,i);
-  else p.loadPlaylist({listType:'playlist',list:linked.id,index:i,startSeconds:0});
+  if(browse.snapshot)playBlock(p,i,offset);
+  else p.loadPlaylist({listType:'playlist',list:linked.id,index:i,startSeconds:offset});
  }else if(nativeQueue){
   trace('B playlist');
   p.loadPlaylist({listType:'playlist',list:playlistId,index:i,startSeconds:0})
  }else{
   trace('A queue');
-  p.loadPlaylist(rows.map(t=>t[0]),i,0)
+  p.loadPlaylist(rows.map(t=>t[0]),i,offset)
  }
 }
 function bindPlayer(prepare=false){
@@ -1802,7 +1895,7 @@ function bindPlayer(prepare=false){
    if(e.data===1){
     clearTimeout(advanceTimer);advanceTimer=null;
     if(browse.failed)watchBoundary(e.target);
-    browse.lastPlayed=indexOfPlayer(e.target);browse.silentSkip=false;
+    browse.lastPlayed=indexOfPlayer(e.target,true);browse.silentSkip=false;
     if(unavailableIds.delete(rows[browse.lastPlayed][0]))persistSkips();
     browse.resumeAt=null;browse.direct=false;browse.failed=false;browse.started=true;browse.failures=0}
   }
@@ -1824,7 +1917,14 @@ function bindPlayer(prepare=false){
    if(e.data===0)label('Ended · '+rows[0][1])
   }
   if(retrySong!==null)return;
-  const n=indexOfPlayer(e.target);
+  const n=indexOfPlayer(e.target,e.data===1);
+  if(e.data===0&&saveTimer!=null){
+   stopSaving();
+   if(bookmark?.id===rows[i]?.[0]&&!testPlayback&&!nativeQueue){
+    const next=browse?.snapshot?availableFrom(i+1):i+1;
+    storeBookmark(rows[next]?{...bookmark,id:rows[next][0],index:next,seconds:0}:null)
+   }
+  }
   if(e.data===0&&finishBlock('event'))return;
   if(e.data===1&&browse?.snapshot){
    const at=e.target.getPlaylistIndex?.(),size=e.target.getPlaylist?.()?.length;
@@ -1838,7 +1938,7 @@ function bindPlayer(prepare=false){
    else{
     if(duck!==null)setLevel(0);
     else if(readLevel()>limit)setLevel(limit);
-    remember();markPlaying()
+    remember();markPlaying();startSaving()
    }
   }else if(e.data===2)stopAwake(document.hidden?'Hidden':'Paused')
   else if(e.data===0)stopAwake('Ended')
@@ -1939,7 +2039,7 @@ function step(d,source='Key'){
    if(advanceTimer!=null||browse.resumeAt!=null){stopBoundary();browse.resumeAt=null;return openTrack(browse.lastPlayed+d,false,d)}
    if(browse.failed)return openTrack(availableFrom(i+d,d),false,d);
    browse.started=false;
-   const next=availableFrom(indexOfPlayer(player)+d,d);
+   const next=availableFrom(indexOfPlayer(player,player.getPlayerState?.()===1)+d,d);
    if(browse.single||!browse.positions.includes(next))return openTrack(next,false,d)
    if(browse.positions.indexOf(next)!==player.getPlaylistIndex?.()+d)return openTrack(next,false,d);
    checkSilentStart(player,next)

@@ -35,5 +35,13 @@ store['synth9-limit']='35'
  const second=call;state(1);n=1;fail(101);n=2;state(1);await wait(60)
  assert.equal(call,second);assert.equal(jumps,3);n=11;fail(150);await wait(60)
  assert.equal(call[1][0],'00000000020')
+ // YouTube removes one ID, shifting every later slot.
+ const full=call[1],short=[full[0],...full.slice(2)]
+ p.getPlaylist=()=>short;n=1;state(1)
+ assert.equal(q('#msg').textContent,'Title 22')
+ // A late player update must also correct the title without another PLAYING event.
+ p.state=1;p.getVideoUrl=()=> 'https://www.youtube.com/watch?v='+full[3]
+ await wait(1150);assert.equal(q('#msg').textContent,'Title 23')
+ assert.equal(call[1],full)
  console.log('Passed #08 → blocked #09 → #10 in slot 3/12, Previous/Next, saved skip, native advance, last slot fallback')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())

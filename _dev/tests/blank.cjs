@@ -45,7 +45,7 @@ store['synth9-limit']='35'
  // Reproduce the stalled queue and consecutive blocked singles around #39–40.
  const timeout=w.setTimeout.bind(w)
  w.setTimeout=(f,t,...args)=>timeout(f,t===1100||t===300?15:t,...args)
- q('#up').click();q('section button').click();init()
+ q('#up').click();q('section .active').click();init()
  for(let j=0;j<38;j++)send('scrollDown')
  send('sideClick');assert.equal(call[1][0],'00000000038')
  p.getDuration=()=>20;state(-1);await tick(46);init()
