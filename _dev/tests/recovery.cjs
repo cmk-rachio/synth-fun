@@ -47,7 +47,7 @@ store['synth9-limit']='35'
  store={...w.localStorage};w.close()
  store['synth-skip-v1']=JSON.stringify([['00000000006',Date.now()+85000000],['00000000005',Date.now()-1]])
  await boot();q('section button').click();pick(4)
- assert.deepEqual([...call[1]].map(Number),[4,5,...Array.from({length:22},(_,j)=>7+j)])
+ assert.deepEqual([...call[1]].map(Number),[4,5,7,8,9,10,11,12,13,14,15,16])
  n=2;ev.onStateChange({target:p,data:1});assert.match(q('#msg').textContent,/Title 7$/)
  q('#back').click();pick();assert.equal(call[1][0],'00000000007')
  q('#back').click();q('#up').click();q('#parent').click()

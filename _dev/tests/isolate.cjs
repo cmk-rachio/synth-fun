@@ -30,7 +30,7 @@ store['synth9-limit']='35'
  state(1);state(0);await wait(380);assert.equal(call[1][0],'00000000007')
  q('#back').click();pick();assert.equal(call[1][0],'00000000006')
  q('#back').click();pick();assert.equal(p.id,'00000000006')
- fail();await wait(1190);assert.equal(call[1][0],'00000000007');assert.equal(call[1].length,24)
+ fail();await wait(1190);assert.equal(call[1][0],'00000000007');assert.equal(call[1].length,12)
  state(1);q('#back').click();pick();assert.equal(call[1][0],'00000000007')
  fail();q('#back').click();ev.onReady({target:p});assert(q('#now').hidden)
  console.log('Passed #07 queue error, stale index, single start, queue continuation, silent reselect, failed single to #08, Back cancellation')

@@ -60,15 +60,15 @@ class Peer extends EventEmitter{
  assert(q('section').children.length<=30)
  for(let j=0;j<301;j++)send('scrollDown')
  assert.match(q('section .active').textContent,/Song 301 /)
- send('sideClick');ev.onReady({target:p});assert.equal(call[0].length,24);assert.equal(call[0][0],'00000000301')
+ send('sideClick');ev.onReady({target:p});assert.equal(call[0].length,12);assert.equal(call[0][0],'00000000301')
  const first=call
- for(n=0;n<24;n++){
+ for(n=0;n<12;n++){
   ev.onStateChange({target:p,data:1});assert.equal(call,first)
   ev.onStateChange({target:p,data:0})
  }
- await wait(370);assert.equal(call[0][0],'00000000325')
- n=0;q('#prev').click();assert.equal(call[0][0],'00000000324')
- q('#back').click();assert.match(q('section .active').textContent,/Song 324 /)
+ await wait(370);assert.equal(call[0][0],'00000000313')
+ n=0;q('#prev').click();assert.equal(call[0][0],'00000000312')
+ q('#back').click();assert.match(q('section .active').textContent,/Song 312 /)
  q('input').value='Song 485 ';q('input').oninput();q('section button').click();ev.onReady({target:p});assert.equal(call[0][0],'00000000485')
  q('#back').click();q('#up').click();assert.match(q('section .active').textContent,/500 songs/)
  console.log('500 songs: paging, encrypted multipart, reload with no YouTube cue, scrolling, playback, queue transitions and search passed')
