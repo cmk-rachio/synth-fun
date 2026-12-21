@@ -1,7 +1,21 @@
 'use strict'
 const el=id=>document.getElementById(id)
-const token=document.querySelector('meta[name=session]').content
-let pair=null,revision,report=Promise.resolve()
+let token=document.querySelector('meta[name=session]').content
+let pair=null,revision,reporting=false
+const pending=[]
+async function flush(){
+ if(reporting)return
+ reporting=true
+ try{
+  while(pending.length){
+   const line=pending[0]
+   const r=await fetch('/event',{method:'POST',headers:{'X-Synth-Session':token},body:line})
+   if(!r.ok)throw Error()
+   if(line===pending[0])pending.shift()
+  }
+ }catch{el('build').textContent='MAC OFFLINE'}
+ finally{reporting=false}
+}
 function record(line,error=false){
  const row=document.createElement('div')
  row.textContent=new Date().toLocaleTimeString()+'  '+line
@@ -9,17 +23,16 @@ function record(line,error=false){
  const list=el('events')
  list.prepend(row)
  if(list.childElementCount>300)list.lastChild.remove()
- report=report.then(async()=>{
-  const r=await fetch('/event',{method:'POST',headers:{'X-Synth-Session':token},body:line})
-  if(!r.ok)throw Error()
- }).catch(()=>{el('notice').textContent='Terminal disconnected. Reopen the console.'})
+ pending.push(line)
+ if(pending.length>300)pending.shift()
+ flush()
 }
 function stop(reason){
  const old=pair;pair=null
  if(old){
   clearTimeout(old.timer)
   old.conn?.close();old.peer?.destroy()
-  if(old.connected)record('Rabbit disconnected')
+  if(old.connected)record(reason)
  }
  el('connect').disabled=el('code').disabled=false
  el('stop').disabled=true;el('match').textContent=''
@@ -36,17 +49,17 @@ el('pair').onsubmit=e=>{
  const s=pair={last:0}
  el('connect').disabled=el('code').disabled=true;el('stop').disabled=false
  el('notice').textContent='Connecting…'
- const fail=()=>{if(pair===s)stop(s.connected?'Device disconnected':'Could not pair. Reopen Live logs and check the code.')}
- function timeout(ms){clearTimeout(s.timer);s.timer=setTimeout(fail,ms)}
+ const fail=(why='Rabbit link closed')=>{if(pair===s)stop(s.connected?why:'Could not pair. Reopen Live logs and check the code.')}
+ function timeout(ms){clearTimeout(s.timer);s.timer=setTimeout(()=>fail('No Rabbit signal for 105s'),ms)}
  timeout(25000)
  try{
   const peer=s.peer=new Peer({secure:true})
-  peer.on('error',fail)
+  peer.on('error',()=>{if(!s.conn?.open)fail('Signaling error')})
   peer.on('open',()=>{
    if(pair!==s||s.conn)return
    const c=s.conn=peer.connect('synth-live-'+code,{reliable:true})
    if(!c)return fail()
-   c.on('close',fail);c.on('error',fail)
+   c.on('close',()=>fail());c.on('error',()=>fail('Rabbit data channel error'))
    c.on('data',packet=>{
     if(pair!==s||!packet)return
     if(!s.matched){
@@ -85,10 +98,13 @@ el('hold').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);fire
 el('hold').onlostpointercapture=()=>fire('longPressEnd')
 async function check(){
  try{
-  const status=await (await fetch('/status')).json()
-  el('build').textContent='LOCAL '+status.build
+  const status=await (await fetch('/status',{headers:{'X-Synth-Console':'1'}})).json()
+  if(status.app!=='synth-dev')throw Error()
+  if(status.session&&token!==status.session)token=status.session
+  if(pending.length)flush()
+  el('build').textContent='MAC ONLINE / '+status.build
   if(revision&&status.updated!==revision&&el('auto').checked&&!el('sim').hidden)preview()
   revision=status.updated
- }catch{el('build').textContent='OFFLINE'}
+ }catch{el('build').textContent='MAC OFFLINE'}
 }
 check();setInterval(check,1700)

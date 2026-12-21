@@ -45,13 +45,23 @@ async function pair(pin){
  assert.match(await (await fetch(base+'/auto.html')).text(),new RegExp(base))
  mac=new JSDOM(await (await fetch(base)).text(),{url:base,runScripts:'dangerously'}).window
  mac.Peer=Peer
- mac.fetch=(u,o={})=>fetch(base+u,{...o,headers:{...o.headers,origin:base}})
+ let offline=false
+ mac.fetch=(u,o={})=>offline?Promise.reject(Error('offline')):fetch(base+u,{...o,headers:{...o.headers,origin:base}})
  mac.eval(read('_dev/console.js'))
  rabbit=new JSDOM(read('auto.html'),{url:'https://cmk-rachio.github.io/synth-fun/auto.html',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
   Object.defineProperty(w,'crypto',{value:require('crypto').webcrypto});w.TextEncoder=TextEncoder
   const timer=w.setTimeout.bind(w)
   w.setTimeout=(f,t,...args)=>{if(t===3600000)expire=f;return timer(f,t,...args)}
   w.HTMLElement.prototype.scrollIntoView=()=>{}
+  const interval=w.setInterval.bind(w)
+  w.setInterval=(fn,ms,...a)=>interval(fn,ms===10000?40:ms,...a)
+  let count=0
+  Object.defineProperty(w.navigator,'wakeLock',{value:{async request(){
+   const lock=new w.EventTarget()
+   lock.release=async()=>lock.dispatchEvent(new w.Event('release'))
+   if(++count===1)w.setTimeout(()=>lock.release(),10)
+   return lock
+  }}})
   w.Peer=Peer;w.fetch=async()=>({ok:true,text:async()=>read('index.html')})
   w.YT={Player:class{constructor(id,o){events=o.events;player=this}loadPlaylist(ids,pos){this.ids=ids;this.pos=pos}getPlaylistIndex(){return this.pos}getPlaylist(){return this.ids}destroy(){}getVolume(){return 30}}}
   w.localStorage.setItem('synth-playlists-v1',JSON.stringify([{id:'PL12345678901',visible:true,name:'Private list',songs:Array.from({length:60},(_,i)=>[String(i).padStart(11,'0'),'Private song','Private artist']),saved:Date.now()}]))
@@ -63,6 +73,20 @@ async function pair(pin){
  const recent=await (await fetch(base+'/recent',{headers:{'X-Synth-CLI':'1'}})).text()
  assert.match(recent,/#01 +Playing 1\/6/);assert(!recent.includes('Private'));assert(!recent.includes('1234'))
  assert(!JSON.stringify(packets).includes('Private'))
+ assert.match(recent,/Screen released/)
+ assert.equal(recent.match(/Screen awake/g).length,2)
+ offline=true
+ Object.defineProperty(rabbit.document,'hidden',{value:true,configurable:true})
+ rabbit.document.dispatchEvent(new rabbit.Event('visibilitychange'))
+ await wait(80)
+ assert.match(m('#build').textContent,/MAC OFFLINE/)
+ assert.match(m('#notice').textContent,/Connected/)
+ offline=false
+ await wait(1800)
+ await wait(100)
+ const replay=await (await fetch(base+'/recent',{headers:{'X-Synth-CLI':'1'}})).text()
+ assert.match(replay,/App hidden/)
+ Object.defineProperty(rabbit.document,'hidden',{value:false})
  r('#back').click();r('#up').click();await enter('1234')
  assert(peer.destroyed);assert.equal(r('#parent').textContent,'Parent')
  r('#done').click()

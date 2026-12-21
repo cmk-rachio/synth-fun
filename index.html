@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B37"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B38"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -1094,7 +1094,7 @@ function liveEvent(event,position=0){
  const s=live;
  if(!s?.approved)return;
  if(Date.now()>=s.expires||!s.conn.open)return endLive(s);
- try{s.conn.send({event,position,build:'B37',seq:++s.seq})}catch{endLive(s)}
+ try{s.conn.send({event,position,build:'B38',seq:++s.seq})}catch{endLive(s)}
 }
 function liveSetup(){
  if(live){endLive();return}
@@ -1134,7 +1134,10 @@ function liveSetup(){
      if(!active()||!conn.open)return fail();
      clearTimeout(s.timer);s.approved=true;s.expires=Date.now()+3600000;
      s.timer=setTimeout(()=>endLive(s),3600000);
-     s.pulse=setInterval(()=>liveEvent('Heartbeat'),30000);
+     s.pulse=setInterval(()=>{
+      if(playing)liveEvent('Screen '+lockState,i+1);
+      else liveEvent('Heartbeat')
+     },30000);
      q('#parent').textContent='Parent ●';
      liveEvent('Live started');closePanel()
     }
@@ -1142,7 +1145,7 @@ function liveSetup(){
   })
  }).catch(fail)
 }
-addEventListener('pagehide',()=>endLive());
+addEventListener('pagehide',()=>{liveEvent('Page exit');endLive()});
 function trace(action,n=i){
  liveEvent(action,n+1);
  const time=new Date().toTimeString().slice(0,8);
@@ -1580,7 +1583,7 @@ function premiumTest(){
 function menu(){
  premiumMove=null;
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B37</button><button id=parentLists>Manage playlists</button><button id=liveLog>Live logs</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B38</button><button id=parentLists>Manage playlists</button><button id=liveLog>Live logs</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
@@ -1597,6 +1600,12 @@ function menu(){
 }
 const lastKey='synth-b3-state';
 let held=null,pending=false,playing=false,heartbeat,started,lockState='off',lastEvent='';
+let retryWake=0;
+function screenStatus(state){
+ if(lockState!==state)liveEvent('Screen '+state,i+1);
+ lockState=state;
+ if(playing)note(lastEvent)
+}
 function note(event){
  if(!started)return;
  lastEvent=event;
@@ -1610,23 +1619,23 @@ function stopAwake(event){
 }
 async function stayAwake(){
  if(!playing||pending||held||document.hidden)return;
- if(!window.navigator?.wakeLock?.request){lockState='unsupported';note(lastEvent);return}
+ if(!window.navigator?.wakeLock?.request){screenStatus('unsupported');return}
  pending=true;
  try{
   const lock=await window.navigator.wakeLock.request('screen');
   if(!playing||document.hidden||now.hidden){await lock.release();return}
-  held=lock;lockState='awake';
+  held=lock;screenStatus('awake');
   lock.addEventListener('release',()=>{
    if(held!==lock)return;
-   held=null;lockState='released';note(lastEvent)
+   held=null;screenStatus('released')
   });
- }catch{lockState='denied'}
+ }catch{retryWake=Date.now()+60000;screenStatus('denied')}
  finally{pending=false;if(playing)note(lastEvent)}
 }
 function markPlaying(){
  if(!playing){
   playing=true;lockState='requesting';
-  heartbeat=setInterval(()=>{if(readLevel()>limit)setLevel(limit);note(lastEvent);if(lockState==='released')stayAwake()},10000);
+  heartbeat=setInterval(()=>{if(readLevel()>limit)setLevel(limit);note(lastEvent);if(lockState==='released'||(lockState==='denied'&&Date.now()>=retryWake))stayAwake()},10000);
  }
  note('Playing');stayAwake()
 }
@@ -1642,7 +1651,7 @@ try{
  }
 }catch{}
 addEventListener('pagehide',()=>{if(playing)stopAwake('Page left')});
-addEventListener('error',e=>{if(e.message&&playing)note('Script error')});
+addEventListener('error',e=>{if(e.message&&playing){note('Script error');liveEvent('Script error',i+1)}});
 function label(s){msg.textContent=s}
 // Initialize an empty iframe while browsing. Only a song selection can load media.
 let prepared=false,primed=false,startRequested=false;
@@ -1971,6 +1980,8 @@ addEventListener('keydown',e=>{
  const f={ArrowDown:()=>step(1),ArrowUp:()=>step(-1),Enter:select,Escape:()=>{if(!now.hidden)q('#back').click();else if(shelf!=='home')tabChange('home')}}[e.key];
  if(f){e.preventDefault();f()}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelSilence();startRequested=false;if(linked&&ready&&!browse?.failed)clearRetry();if(playing)stopAwake("Hidden");if(ready)player?.pauseVideo?.();if(!panel.hidden&&mode!=='giftOpen')closePanel()}});
+document.addEventListener('visibilitychange',()=>{
+ liveEvent(document.hidden?'App hidden':'App visible',i+1);
+ if(document.hidden){cancelSilence();startRequested=false;if(linked&&ready&&!browse?.failed)clearRetry();if(playing)stopAwake("Hidden");if(ready)player?.pauseVideo?.();if(!panel.hidden&&mode!=='giftOpen')closePanel()}});
 render();checkGift()
 </script><script async src="https://www.youtube.com/iframe_api"></script></html>

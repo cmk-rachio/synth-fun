@@ -86,7 +86,7 @@ async function handle(req,res){
   record(data);return reply(204)
  }
  if(req.method!=='GET')return reply(405)
- if(path==='/status')return reply(200,JSON.stringify({app:'synth-dev',build:build(),updated:updated()}),'application/json')
+ if(path==='/status')return reply(200,JSON.stringify({app:'synth-dev',build:build(),updated:updated(),session:req.headers['x-synth-console']==='1'?session:undefined}),'application/json')
  if(path==='/recent'||path==='/stream'){
   if(req.headers['x-synth-cli']!=='1')return reply(403)
   if(path==='/recent')return reply(200,events.join('\n'))
