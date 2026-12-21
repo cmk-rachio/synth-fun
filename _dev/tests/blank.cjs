@@ -42,5 +42,22 @@ store['synth9-limit']='35'
  state(1);q('#back').click();pick();same=p;p.state=undefined;await tick(26);assert.notEqual(p,same)
  init();q('#back').click();same=p;await tick(90);assert.equal(p,same);assert(q('#now').hidden)
  assert.deepEqual(JSON.parse(w.localStorage.getItem('synth-skip-v1')),[])
+ // Reproduce the stalled queue and consecutive blocked singles around #39–40.
+ const timeout=w.setTimeout.bind(w)
+ w.setTimeout=(f,t,...args)=>timeout(f,t===1100||t===300?15:t,...args)
+ q('#up').click();q('section button').click();init()
+ for(let j=0;j<38;j++)send('scrollDown')
+ send('sideClick');assert.equal(call[1][0],'00000000038')
+ p.getDuration=()=>20;state(-1);await tick(46);init()
+ for(const id of ['00000000038','00000000039','00000000040']){
+  assert.deepEqual(call,['single',id])
+  ev.onError({target:p,data:150});await wait(50)
+ }
+ assert.deepEqual(call,['single','00000000041'])
+ const skipped=JSON.parse(w.localStorage.getItem('synth-skip-v1'))
+ assert.deepEqual(skipped.map(([id])=>Number(id)),[38,39,40])
+ assert(skipped.every(([,until])=>Math.abs(until-w.Date.now()-86400000)<2000))
+ state(1);state(0);await wait(60)
+ assert.equal(call[0],'load');assert.equal(call[1].length,12);assert.equal(call[1][0],'00000000042')
  console.log('Passed populated queue, repeated waiting, frozen buffering, no state, advancing time, pause, blocked, Back and #07 to #08')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())

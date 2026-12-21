@@ -32,12 +32,22 @@ store['synth9-limit']='35'
  assert.equal(call,initial);assert.doesNotMatch(title(),/Retry|Slow/);assert.equal(q('#toggle').textContent,'Play')
  fail(150);fail(150);state(0);await wait(30)
  assert.equal(call[1][0],'00000000009');fail(100);await wait(30);assert.equal(call[1][0],'00000000010')
- fail(101);await wait(110);assert.match(title(),/101/);assert.equal(call[1][0],'00000000010')
- q('#next').click();assert.equal(call[1][0],'00000000011');state(0);assert.equal(call[1][0],'00000000011')
+ const id=k=>String(k).padStart(11,'0')
+ for(let k=10;k<18;k++){
+  fail(101);await wait(35);assert.equal(call[1][0],id(k+1))
+ }
+ // Song 11 in this run succeeds and resets the consecutive failure count.
+ state(1);fail(150);await wait(35);assert.equal(call[1][0],id(19))
+ for(let k=19;k<28;k++){
+  fail(100);await wait(35);assert.equal(call[1][0],id(k+1))
+ }
+ fail(101);await wait(110);assert.match(title(),/101/);assert.equal(call[1][0],id(28))
+ assert.match(w.localStorage.getItem('synth-b6-events'),/Skip limit reached/)
+ q('#next').click();assert.equal(call[1][0],id(29));state(0);assert.equal(call[1][0],id(29))
  await wait(110);assert.equal(q('#toggle').textContent,'Play');fail(5);assert.equal(q('#toggle').textContent,'Retry')
- const old=ev,prev=p;q('#toggle').click();assert.notEqual(prev,p);ev.onReady({target:p});assert.equal(p.id,'00000000011')
- old.onError({target:prev,data:150});state(1);state(0);await wait(370);assert.equal(call[1][0],'00000000012')
- fail(5);await wait(110);assert.match(title(),/Player error/);q('#prev').click();assert.equal(call[1][0],'00000000011')
+ const old=ev,prev=p;q('#toggle').click();assert.notEqual(prev,p);ev.onReady({target:p});assert.equal(p.id,id(29))
+ old.onError({target:prev,data:150});state(1);state(0);await wait(370);assert.equal(call[1][0],id(30))
+ fail(5);await wait(110);assert.match(title(),/Player error/);q('#prev').click();assert.equal(call[1][0],id(29))
  fail(150);q('#back').click();await wait(120);assert(q('#now').hidden)
  console.log('Passed errors 100/101/150/5, bounded skips, duplicate events, Next, fresh retry, stale events, auto advance, Previous, Back')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())

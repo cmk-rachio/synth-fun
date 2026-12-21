@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B44"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B45"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -348,6 +348,7 @@ function showSongs(){
 }
 // Local, expiring IDs only. A queue-level failure or a timeout proves nothing
 // about whether a particular video can play.
+const maxAutoSkips=10;
 const skipKey='synth-skip-v1',skipDay=86400000;
 let unavailableIds=new Map();
 try{
@@ -1096,7 +1097,7 @@ function liveEvent(event,position=0){
  const s=live;
  if(!s?.approved)return;
  if(Date.now()>=s.expires||!s.conn.open)return endLive(s);
- try{s.conn.send({event,position,build:'B44',seq:++s.seq})}catch{endLive(s)}
+ try{s.conn.send({event,position,build:'B45',seq:++s.seq})}catch{endLive(s)}
 }
 function liveSetup(){
  if(live){endLive();return}
@@ -1585,7 +1586,7 @@ function premiumTest(){
 function menu(){
  premiumMove=null;
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B44</button><button id=parentLists>Manage playlists</button><button id=liveLog>Live logs</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B45</button><button id=parentLists>Manage playlists</button><button id=liveLog>Live logs</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
@@ -1867,7 +1868,7 @@ function bindPlayer(prepare=false){
    const slot=e.target.getPlaylistIndex?.();
    const matched=!job.single&&Number.isInteger(slot)&&slot>=0&&job.positions?.[slot]===failed&&
     e.target.getPlaylist?.()?.[slot]===rows[failed][0];
-   const restricted=matched&&[101,150].includes(e.data);
+   const restricted=matched&&[100,101,150].includes(e.data);
    if(restricted||(job.single&&[2,100,101,150].includes(e.data))){
     unavailableIds.set(rows[failed][0],Date.now()+skipDay);persistSkips();trace('Skip for 24h',failed)
    }
@@ -1877,7 +1878,9 @@ function bindPlayer(prepare=false){
    retrySong=failed;toggle.textContent='Retry';
    const reason=({100:'Missing/private',101:'Embed blocked',150:'Embed blocked',2:'Invalid request',5:'Player error'})[e.data]||'Player error';
    const next=availableFrom(failed+1);
-   if(![100,101,150,2].includes(e.data)||job.failures>=3||next>=rows.length){
+   // Allow ten advances, so a playable eleventh track can still start.
+   if(![100,101,150,2].includes(e.data)||job.failures>maxAutoSkips||next>=rows.length){
+    trace(next>=rows.length?'No next track':job.failures>maxAutoSkips?'Skip limit reached':'Manual retry',failed);
     label(reason+' ('+e.data+') · Next or Back');return
    }
    label('YT '+e.data+' · Skipping…');
@@ -1898,6 +1901,9 @@ function bindPlayer(prepare=false){
       try{player.playVideoAt(target);return}catch{job.failed=true}
      }
     }
+    // After a blocked solo retry, avoid stalling on another full queue.
+    // A successful solo track hands back to playBlock at its end.
+    job.direct=job.single&&[100,101,150].includes(e.data);
     openTrack(next,true)
    },1100);
    return
