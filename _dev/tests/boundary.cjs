@@ -27,14 +27,14 @@ store['synth9-limit']='35'
  p.loadPlaylist=(ids,k)=>{n=k;loads.push(ids[0]);p.state=-1}
  const state=data=>{p.state=data;ev.onStateChange({target:p,data})}
  q('section button').click()
- for(n=0;n<49;n++){state(1);state(0)}
+ for(n=0;n<23;n++){state(1);state(0)}
  state(1);n=0;state(0);state(0);await wait(400)
- assert.deepEqual(loads,['00000000000','00000000050'])
- n=49;state(1);state(2);await wait(1400);assert.equal(loads.length,2)
+ assert.deepEqual(loads,['00000000000','00000000024'])
+ n=23;state(1);state(2);await wait(1400);assert.equal(loads.length,2)
  state(3);await wait(1400);assert.equal(loads.length,2)
- state(1);n=-1;p.state=0;await wait(1450);assert.equal(loads.length,3);assert.equal(loads[2],'00000000100')
- n=49;state(1);state(0);q('#toggle').click();await wait(450);assert.equal(loads.length,3)
- q('#toggle').click();assert.equal(loads[3],'00000000150')
- n=49;state(1);state(0);q('#back').click();await wait(450);assert.equal(loads.length,4)
- console.log('50→51 reset index, duplicate ENDED, pause, buffering, 100→101 missing event, boundary pause/resume, Back passed')
+ state(1);n=-1;p.state=0;await wait(1450);assert.equal(loads.length,3);assert.equal(loads[2],'00000000048')
+ n=23;state(1);state(0);q('#toggle').click();await wait(450);assert.equal(loads.length,3)
+ q('#toggle').click();assert.equal(loads[3],'00000000072')
+ n=23;state(1);state(0);q('#back').click();await wait(450);assert.equal(loads.length,4)
+ console.log('24→25 reset index, duplicate ENDED, pause, buffering, 48→49 missing event, boundary pause/resume, Back passed')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())

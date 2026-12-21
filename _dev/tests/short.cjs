@@ -26,7 +26,7 @@ store['synth9-limit']='35'
  click();assert(!p.opts.videoId);ev.onReady({target:p});assert(!call);assert.equal(p.starts,0)
  const warm=p,first=ev
  q('section button:nth-child(3)').click()
- assert.equal(p,warm);assert.equal(call[1][call[2]],'00000000002');assert.equal(vol,35)
+ assert.equal(call[1].length,25);assert.equal(call[2],2);assert.equal(p,warm);assert.equal(call[1][call[2]],'00000000002');assert.equal(vol,35)
  ev.onStateChange({target:p,data:5});ev.onStateChange({target:p,data:5});assert.equal(p.starts,1)
  ev.onStateChange({target:p,data:1});send('sideClick');assert(p.paused)
  ev.onStateChange({target:p,data:2});ev.onStateChange({target:p,data:5});assert.equal(p.starts,1)
