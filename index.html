@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B36"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B37"><title>Synth Fun • R1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -465,6 +465,7 @@ function syncLinked(p){
 // Only remember a silent queue for the next manual selection, in memory.
 let retryOnSelect=null;
 function backToSongs(){
+ liveEvent('Back',i+1);
  if(browse?.snapshot&&ready&&!browse.single&&!browse.started&&!browse.failed&&player?.getPlayerState?.()!==1){
   retryOnSelect=rows[i]?.[0];trace('Left before start',i)
  }
@@ -710,6 +711,7 @@ async function hash(pin,salt){
 }
 let repairImport=false;
 function closePanel(){
+ if(mode==='live'&&!live?.approved)endLive();
  repairImport=false;
  premiumMove=null;
  stopPair();
@@ -1076,7 +1078,73 @@ try{
  const saved=JSON.parse(localStorage.getItem(logKey)||'[]');
  if(Array.isArray(saved))historyLines=saved.slice(0,60)
 }catch{}
+// Opt-in diagnostics. A temporary data channel carries only new app events.
+// The peer cannot issue commands or inspect the device's stored history.
+let live=null;
+function endLive(s=live){
+ if(!s||live!==s)return;
+ live=null;
+ clearTimeout(s.timer);clearInterval(s.pulse);
+ try{s.conn?.close()}catch{}
+ try{s.peer?.destroy()}catch{}
+ q('#parent').textContent='Parent';
+ if(q('#liveLog'))q('#liveLog').textContent='Live logs'
+}
+function liveEvent(event,position=0){
+ const s=live;
+ if(!s?.approved)return;
+ if(Date.now()>=s.expires||!s.conn.open)return endLive(s);
+ try{s.conn.send({event,position,build:'B37',seq:++s.seq})}catch{endLive(s)}
+}
+function liveSetup(){
+ if(live){endLive();return}
+ mode='live';clearTimeout(lockTimer);
+ const s=live={seq:0,approved:false};
+ panel.innerHTML='<b>Live logs</b><p id=liveNote>Connecting…</p><b id=liveCode style="font: bold 23px monospace"></b><button hidden id=liveApprove class=hot>Codes match · Start</button><button id=liveCancel>Cancel</button>';
+ panel.scrollTop=0;
+ const note=q('#liveNote'),code=q('#liveCode'),ok=q('#liveApprove');
+ const active=()=>s===live&&!s.approved&&mode==='live'&&!panel.hidden;
+ const fail=()=>{
+  if(s!==live)return;
+  const pending=active();endLive(s);
+  if(pending){note.textContent='Disconnected. Try again.';code.textContent='';ok.hidden=true;arm()}
+ };
+ q('#liveCancel').onclick=()=>{endLive(s);menu()};
+ s.timer=setTimeout(fail,120000);
+ pairScript('peer','Peer').then(()=>{
+  if(!active())return;
+  const digits=Array.from(crypto.getRandomValues(new Uint16Array(3)),x=>String(x%1000).padStart(3,'0'));
+  const peer=s.peer=new window.Peer('synth-live-'+digits.join(''),{secure:true});
+  peer.on('error',fail);
+  peer.on('open',()=>{
+   if(!active()||s.conn)return;
+   note.textContent='Enter on Mac · 2 min';code.textContent=digits.join(' ')
+  });
+  peer.on('connection',conn=>{
+   if(!active()||s.conn){conn.close();return}
+   s.conn=conn;
+   conn.on('close',fail);conn.on('error',fail);
+   conn.on('open',()=>{
+    if(!active())return;
+    const match=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
+    try{conn.send({match})}catch{return fail()}
+    note.textContent='Check Mac code. Share playback events for 1 hour?';
+    code.textContent=match;ok.hidden=false;
+    ok.onclick=()=>{
+     if(!active()||!conn.open)return fail();
+     clearTimeout(s.timer);s.approved=true;s.expires=Date.now()+3600000;
+     s.timer=setTimeout(()=>endLive(s),3600000);
+     s.pulse=setInterval(()=>liveEvent('Heartbeat'),30000);
+     q('#parent').textContent='Parent ●';
+     liveEvent('Live started');closePanel()
+    }
+   })
+  })
+ }).catch(fail)
+}
+addEventListener('pagehide',()=>endLive());
 function trace(action,n=i){
+ liveEvent(action,n+1);
  const time=new Date().toTimeString().slice(0,8);
  historyLines.unshift(time+'  #'+String(n+1).padStart(2,'0')+'  '+action);
  historyLines.length=Math.min(60,historyLines.length);
@@ -1512,7 +1580,7 @@ function premiumTest(){
 function menu(){
  premiumMove=null;
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B36</button><button id=parentLists>Manage playlists</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B37</button><button id=parentLists>Manage playlists</button><button id=liveLog>Live logs</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
@@ -1523,6 +1591,7 @@ function menu(){
  q('#christmas').onclick=giftSettings;
  q('#sound').onclick=soundMenu;
  q('#playLog').onclick=showLog;
+ q('#liveLog').textContent=live?.approved?'Stop live logs':'Live logs';q('#liveLog').onclick=liveSetup;
  q('#personalize').onclick=editName;
  q('#change').onclick=()=>{mode='new';keypad('Set new PIN')};q('#done').onclick=closePanel
 }
@@ -1596,6 +1665,7 @@ function reset(keepPlayer=false){
  toggle.textContent='Play'
 }
 function openTrack(j,skipping=false,direction=1){
+ if(now.hidden&&rows[j])liveEvent('Selected',linked?rows[j][3]+1:j+1);
  if(!rows.length)return;
  const previousRows=rows,recovering=browse?.failed;
  if(now.hidden&&linked){
@@ -1827,6 +1897,7 @@ function bindPlayer(prepare=false){
 }
 window.onYouTubeIframeAPIReady=()=>{if(browse?.loading)browse.start();else if(now.hidden)preparePlayer();else bindPlayer()};
 function step(d,source='Key'){
+ if(!now.hidden)liveEvent(d>0?'Next':'Previous',i+1);
  dismissOffer();
  if(mode==='finder'&&searchSession)return searchSession.move(d);
  if(mode==='premium'&&!panel.hidden)return premiumMove?.(d);

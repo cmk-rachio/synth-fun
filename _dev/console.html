@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="session" content="SESSION_TOKEN">
+<title>Synth Auto · Studio</title>
+<style>
+*{box-sizing:border-box}body{background:#0c1116;color:#e9f0f7;margin:0;font:15px/1.5 system-ui}main{max-width:1080px;margin:auto;padding:34px 24px}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:28px}
+h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-1px}h2{font-size:18px;margin-bottom:12px}p{color:#a9b8c7;margin:8px 0 17px}
+small,.tag,output{font:12px ui-monospace,monospace;letter-spacing:1px;color:#8cdbbe}.tag{border:1px solid #30534c;padding:4px 8px;border-radius:6px}
+button,input{font:inherit;color:inherit;background:#24303d;border:1px solid #384957;border-radius:9px;padding:10px 16px;cursor:pointer}
+button:hover{border-color:#8cdbbe}button:disabled{opacity:.55;cursor:default}button[aria-pressed=true],.primary{background:#96e6ca;color:#0d2921;font-weight:600}
+input{background:#10161d;cursor:text;font:20px ui-monospace,monospace;letter-spacing:2px;min-width:0;width:178px}
+section{background:#141d26;border:1px solid #27323f;padding:22px;border-radius:16px;margin-bottom:18px}
+#notice{color:#a8d7ff;min-height:1.5em;margin:16px 0 0}#match{font-size:26px;letter-spacing:4px}
+#events{max-height:48vh;min-height:170px;overflow:auto;font:14px/1.9 ui-monospace,monospace}#events div{padding:4px 0;border-bottom:1px solid #25313a;white-space:pre-wrap}#events div:first-child{color:#94ebc9}
+#events .error{color:#ffb586}#events:empty:before{content:'Waiting for a paired Rabbit…';color:#8394a7}
+#sim:not([hidden]){display:flex;flex-wrap:wrap;gap:34px;align-items:center}iframe{border:0;display:block;width:240px;height:282px;border-radius:7px;background:black}
+.device{padding:15px;border:1px solid #516174;background:#1b252c;border-radius:20px}.controls{max-width:400px}
+#hold{touch-action:none;user-select:none}#sim .row{margin:14px 0}footer{color:#8394a7;font-size:13px}
+</style>
+<main>
+<header><div class=row><h1>Synth Auto</h1><small class=tag id=build>LOCAL</small></div>
+<nav><button id=real aria-pressed=true>Rabbit logs</button><button id=local aria-pressed=false>Simulator</button></nav></header>
+<div id=logs>
+<section><small>01 / PAIR DEVICE</small><h2>Connect a Rabbit R1</h2>
+<p>Open Parent → Live logs on the Rabbit. Enter its nine digits here, then compare the confirmation codes on both screens.</p>
+<form id=pair class=row><input id=code placeholder="000 000 000" inputmode=numeric autocomplete=off maxlength=11 aria-label="Rabbit pairing code" required><button id=connect class=primary>Connect</button><button type=button id=stop disabled>Disconnect</button><output id=match></output></form>
+<p role=status id=notice>Ready to pair</p></section>
+<section><div class=row style="justify-content:space-between"><small>02 / LIVE EVENTS</small><button id=clear>Clear view</button></div>
+<p>Newest first · Mac time · Rabbit build · playlist position · player event</p><div id=events></div></section>
+<footer>Opt-in for one hour. Events stay in local memory until the server stops. Closing this tab disconnects the Rabbit.</footer></div>
+<section id=sim hidden><div class=device><iframe id=preview title="Local Synth Auto preview"></iframe></div>
+<div class=controls><small>240 × 282 / LOCAL PREVIEW</small><h2>Simulated controls</h2>
+<p>Browse or adjust volume with the wheel. Tap the side button to select or pause. Hold for voice if enabled.</p>
+<div class=row><button id=up>Wheel ↑</button><button id=down>Wheel ↓</button></div>
+<div class=row><button id=tap>Side click</button><button id=hold>Hold to talk</button></div>
+<div class=row><button id=reload>Reload</button><label><input id=auto type=checkbox checked style="width:auto"> Reload on save</label></div>
+<p id=simStatus>Preview uses separate local storage. YouTube playback and voice depend on the Mac browser.</p></div></section>
+</main><script src="/pair/peer.js"></script><script src="/console.js"></script></html>

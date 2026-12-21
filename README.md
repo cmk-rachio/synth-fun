@@ -30,3 +30,28 @@ To release a player update, edit index.html and bump the synth-version meta tag 
 Enable voice in Parent → Sound & voice. Hold the side button, wait for Listening, say “Play Temporary Love” and release. Alternatively tap the mic and then Done. Confirm the proposed match with a tap or short button press within 15 seconds. A new hold cancels that suggestion. This is a limited playlist command recognizer. An unrelated utterance can still produce a suggestion.
 
 The browser captures up to six seconds of mono audio, downsamples to 16 kHz and passes it to a local worker. No cloud transcription or saved recordings. The worker loads on demand and is released after an idle minute. It uses PocketSphinx.js 1.0.0 with its bundled English model and a small custom grammar (speech/LICENSE.txt). YouTube playback still needs internet access.
+
+## Synth Auto Studio
+
+Run from this checkout with Node.js 22 or newer, Git and curl. On a new machine run `npm ci --prefix _dev --ignore-scripts` to install the test dependency. The console and app use the existing bundled PeerJS client.
+
+| Command | Purpose |
+| --- | --- |
+| `./synth dev` | Serve the Mac console on http://127.0.0.1:4371 and open it. Use Ctrl+C in the server terminal to stop. |
+| `./synth logs --live` | Follow the local session in another terminal. Starts the console if needed. |
+| `./synth logs` | Print recent events from the running server. |
+| `./synth test` | Run the local playback, import, controls, gift and diagnostics tests with simulated devices. |
+| `./synth deploy --dry-run` | Check the deployment branch and run the tests without pushing. |
+| `./synth deploy` | Test committed main, push that exact commit to the project's GitHub origin and compare the three live HTML pages with the local files. |
+| `./synth verify` | Repeat the live file comparison without publishing. |
+
+The Simulator uses a local copy of the installed launcher, browser storage and simulated hardware events. Saving changes to the HTML files reloads the preview while it is visible. Reloading the simulator does not update the Rabbit. Keep the device on the published build until the candidate is tested. Use a build number that matches the meta tag, Parent label and live event version in index.html.
+
+### Pair a test session
+
+1. In the local console choose Rabbit logs. On the R1 open Parent, enter the PIN and select Live logs.
+2. Enter the nine digits in the Mac console within two minutes. Compare the six digits on both devices. Only approve matching codes.
+3. Leave the Mac tab open and play music on the R1. The console and terminal show new events only. Queue positions, player state, errors and recovery attempts come from Synth Auto. The stream has no access to YouTube ad decisions or system logs.
+4. Use Disconnect on the Mac or Parent → Stop live logs on the R1. The session ends automatically after one hour. Closing or replacing the creation can also end the session.
+
+PeerJS uses network signaling to establish a WebRTC data channel. The Mac server listens on loopback only. The receiver accepts playback events, never remote commands. The server keeps up to 300 events in memory. Clear view only clears the browser display. Stop the server to discard its buffer. Terminal scrollback and the R1's existing local playback log are separate. Avoid sharing the pairing code or using a shared Mac account during testing.
