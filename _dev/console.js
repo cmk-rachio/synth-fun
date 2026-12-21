@@ -2,7 +2,7 @@
 const el=id=>document.getElementById(id)
 let token=document.querySelector('meta[name=session]').content
 let pair=null,revision,reporting=false
-const pending=[]
+const eventLimit=2000,pending=[]
 async function flush(){
  if(reporting)return
  reporting=true
@@ -22,9 +22,9 @@ function record(line,error=false){
  if(error)row.className='error'
  const list=el('events')
  list.prepend(row)
- if(list.childElementCount>300)list.lastChild.remove()
+ if(list.childElementCount>eventLimit)list.lastChild.remove()
  pending.push(line)
- if(pending.length>300)pending.shift()
+ if(pending.length>eventLimit)pending.shift()
  flush()
 }
 function stop(reason){

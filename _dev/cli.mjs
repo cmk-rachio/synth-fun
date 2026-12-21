@@ -62,10 +62,10 @@ async function deploy(){
  git('push','origin',head+':refs/heads/main')
  await verify()
 }
-const events=[],clients=new Set()
+const eventLimit=2000,events=[],clients=new Set()
 function record(text){
  const line=new Date().toLocaleTimeString()+'  '+text
- events.push(line);if(events.length>300)events.shift()
+ events.push(line);if(events.length>eventLimit)events.shift()
  for(const c of clients)c.write(line+'\n')
  console.log(line)
 }
@@ -86,7 +86,7 @@ async function handle(req,res){
   record(data);return reply(204)
  }
  if(req.method!=='GET')return reply(405)
- if(path==='/status')return reply(200,JSON.stringify({app:'synth-dev',build:build(),updated:updated(),session:req.headers['x-synth-console']==='1'?session:undefined}),'application/json')
+ if(path==='/status')return reply(200,JSON.stringify({app:'synth-dev',eventLimit,build:build(),updated:updated(),session:req.headers['x-synth-console']==='1'?session:undefined}),'application/json')
  if(path==='/recent'||path==='/stream'){
   if(req.headers['x-synth-cli']!=='1')return reply(403)
   if(path==='/recent')return reply(200,events.join('\n'))
