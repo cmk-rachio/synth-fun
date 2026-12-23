@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B49"><title>Music Player</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B50"><title>Music Player</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active{background:#439aff;color:#100900}button.active *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -547,7 +547,7 @@ function watchBoundary(p){
   if(state===0)finishBlock('poll')
  },1000)
 }
-function playBlock(p,pos,offset=0){
+function playBlock(p,pos,offset=0,direction=1){
  stopBoundary();browse.lastPlayed=null;
  browse.started=false;
  browse.single=!!browse.direct;
@@ -558,9 +558,17 @@ function playBlock(p,pos,offset=0){
   watchBoundary(p);checkSilentStart(p,pos);p.loadVideoById(rows[pos][0],offset);return
  }
  const longList=rows.length>50,queueSize=longList?12:rows.length;
+ // On Previous across a boundary, land at the end of the preceding queue.
+ const backwards=longList&&direction<0;
  browse.block=longList?pos:0;
+ if(backwards){
+  let count=1;
+  for(let k=pos-1;k>=0&&count<queueSize;k--){
+   if(!skipKnown(k)){browse.block=k;count++}
+  }
+ }
  const positions=browse.positions=[];
- for(let k=browse.block;k<rows.length&&positions.length<queueSize;k++){
+ for(let k=browse.block;k<(backwards?pos+1:rows.length)&&positions.length<queueSize;k++){
   if(!skipKnown(k))positions.push(k)
  }
  browse.end=positions[positions.length-1]+1;
@@ -1205,7 +1213,7 @@ function liveEvent(event,position=0){
  const s=live;
  if(!s?.approved)return;
  if(Date.now()>=s.expires||!s.conn.open)return endLive(s);
- try{s.conn.send({event,position,build:'B49',seq:++s.seq})}catch{endLive(s)}
+ try{s.conn.send({event,position,build:'B50',seq:++s.seq})}catch{endLive(s)}
 }
 function liveSetup(){
  if(live){endLive();return}
@@ -1713,7 +1721,7 @@ function menu(){
   '<details id=tools><summary>Troubleshooting</summary><p id=diagnostics></p><button id=playLog>Playback log</button><button id=liveLog>Live logs</button>'+
   '<button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button></details>'+
   '<details><summary>YouTube account</summary><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a></details>';
- q('#buildLabel').textContent=q('header small:not(#count)')?.textContent||'B49';
+ q('#buildLabel').textContent=q('header small:not(#count)')?.textContent||'B50';
  q('#personalize').textContent=nickname?'Display name · '+nickname:'Set display name';
  q('#tools').open=!!live?.approved;
  try{
@@ -1809,7 +1817,7 @@ function reset(keepPlayer=false){
  if(!keepPlayer)discardPlayer();
  toggle.textContent='Play'
 }
-function openTrack(j,skipping=false,direction=1,offset=0){
+function openTrack(j,skipping=false,direction=1,offset=0,newBlock=false){
  stopSaving();
  if(now.hidden&&rows[j])liveEvent('Selected',linked?rows[j][3]+1:j+1);
  if(!rows.length)return;
@@ -1847,7 +1855,7 @@ function openTrack(j,skipping=false,direction=1,offset=0){
  if(ready){
   const ids=player.getPlaylist?.();
   if(browse?.snapshot){
-   if(recovering||browse.single||browse.direct||!browse.positions?.includes(i))playBlock(player,i);
+   if(newBlock||recovering||browse.single||browse.direct||!browse.positions?.includes(i))playBlock(player,i,offset,direction);
    else{browse.started=false;watchBoundary(player);checkSilentStart(player,i);player.playVideoAt(browse.positions.indexOf(i))}
    return
   }
@@ -2066,6 +2074,40 @@ function bindPlayer(prepare=false){
  }})
 }
 window.onYouTubeIframeAPIReady=()=>{if(browse?.loading)browse.start();else if(now.hidden)preparePlayer();else bindPlayer()};
+function stepBlock(d){
+ const job=browse,action=d>0?'Next':'Prev';
+ const ending=advanceTimer!=null||job.resumeAt!=null;
+ const from=ending?job.lastPlayed:(job.failed||!job.started)?i:indexOfPlayer(player,player.getPlayerState?.()===1);
+ stopBoundary();job.resumeAt=null;
+ let next=availableFrom(from+d,d);
+ const ids=player.getPlaylist?.(),positions=job.positions||[];
+ if(!job.single&&ids?.length&&typeof player.playVideoAt==='function'){
+  // YouTube may omit blocked videos. Use its live slots, keeping playlist
+  // positions for titles and bookmarks. Never jump to an unrelated ID.
+  const requested=next;
+  while(positions.includes(next)){
+   const id=rows[next][0],expected=positions.indexOf(next);
+   const slot=ids[expected]===id?expected:ids.indexOf(id);
+   if(slot>=0){
+    stopSaving();job.failed=false;job.started=false;job.lastPlayed=null;
+    job.failures=0;job.silentSkip=false;job.direct=false;
+    i=next;starLabel();label(rows[i][1]);startRequested=true;
+    watchBoundary(player);checkSilentStart(player,next);
+    trace(action+' in queue '+(slot+1)+'/'+ids.length,next);
+    try{player.playVideoAt(slot);return}catch{trace('Jump failed',next);break}
+   }
+   // Only treat missing IDs as omitted when this is the current queue.
+   if(!ids.includes(rows[from]?.[0]))break;
+   trace('Omitted in queue',next);
+   next=availableFrom(next+d,d)
+  }
+  // A partial player list may just be loading. Never discard the tail
+  // of a block unless we can actually jump to a later playable slot.
+  if(!positions.includes(next))next=requested
+ }
+ trace(action+' new queue',(next+rows.length)%rows.length);
+ openTrack(next,false,d,0,true)
+}
 function step(d,source='Key'){
  if(!now.hidden)liveEvent(d>0?'Next':'Previous',i+1);
  dismissOffer();
@@ -2081,16 +2123,7 @@ function step(d,source='Key'){
  if(linked){
   if(!ready)return;
   clearTimeout(skipTimer);clearRetry();
-  if(browse.snapshot){
-   cancelSilence();
-   if(advanceTimer!=null||browse.resumeAt!=null){stopBoundary();browse.resumeAt=null;return openTrack(browse.lastPlayed+d,false,d)}
-   if(browse.failed)return openTrack(availableFrom(i+d,d),false,d);
-   browse.started=false;
-   const next=availableFrom(indexOfPlayer(player,player.getPlayerState?.()===1)+d,d);
-   if(browse.single||!browse.positions.includes(next))return openTrack(next,false,d)
-   if(browse.positions.indexOf(next)!==player.getPlaylistIndex?.()+d)return openTrack(next,false,d);
-   checkSilentStart(player,next)
-  }
+  if(browse.snapshot)return stepBlock(d);
   if(d>0)player.nextVideo();else player.previousVideo();
   return
  }

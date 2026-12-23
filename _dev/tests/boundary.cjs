@@ -24,9 +24,25 @@ store['synth9-limit']='35'
  await boot()
  q('section button').click();ev.onReady({target:p})
  let loads=[]
- p.loadPlaylist=(ids,k)=>{n=k;loads.push(ids[0]);p.state=-1}
  const state=data=>{p.state=data;ev.onStateChange({target:p,data})}
+ let ids,jumps=[]
+ p.loadPlaylist=(list,k)=>{ids=list;n=k;loads.push(ids[0]);p.state=-1}
+ p.getPlaylist=()=>ids
+ p.playVideoAt=k=>{n=k;jumps.push(k)}
  q('section button').click()
+ n=2;state(1);q('#next').click();assert.equal(n,3);state(1)
+ q('#prev').click();assert.equal(n,2);state(1)
+ assert.deepEqual(jumps,[3,2]);assert.equal(loads.length,1)
+ assert.match(w.localStorage.getItem('synth-b6-events'),/Next in queue 4\/12/)
+ n=11;state(1);state(0);q('#next').click();state(1);await wait(400)
+ assert.equal(n,0);assert.deepEqual(loads,['00000000000','00000000012'])
+ q('#prev').click();assert.equal(n,11);state(1);assert.equal(ids[11],'00000000011')
+ q('#prev').click();assert.equal(n,10);state(1);assert.equal(loads.length,3)
+ // Two quick taps before YouTube reports the first change.
+ p.playVideoAt=k=>jumps.push(k)
+ q('#prev').click();q('#prev').click();assert.deepEqual(jumps.slice(-2),[9,8])
+ assert.equal(loads.length,3)
+ loads=loads.slice(-1)
  for(n=0;n<11;n++){state(1);state(0)}
  state(1);n=0;state(0);state(0);await wait(400)
  assert.deepEqual(loads,['00000000000','00000000012'])

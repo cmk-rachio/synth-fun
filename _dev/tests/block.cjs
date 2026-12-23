@@ -43,5 +43,10 @@ store['synth9-limit']='35'
  p.state=1;p.getVideoUrl=()=> 'https://www.youtube.com/watch?v='+full[3]
  await wait(1150);assert.equal(q('#msg').textContent,'Title 23')
  assert.equal(call[1],full)
+ // Keep the confirmed video URL until the jump, despite the stale slot.
+ q('#prev').click();assert.equal(n,1);delete p.getVideoUrl;state(1)
+ q('#prev').click();assert.equal(n,0);state(1)
+ q('#next').click();assert.equal(n,1);state(1);assert.equal(call[1],full)
+ assert.equal(q('#msg').textContent,'Title 22')
  console.log('Passed #08 → blocked #09 → #10 in slot 3/12, Previous/Next, saved skip, native advance, last slot fallback')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())

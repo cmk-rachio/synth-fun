@@ -47,7 +47,7 @@ store['synth9-limit']='35'
  await wait(110);assert.equal(q('#toggle').textContent,'Play');fail(5);assert.equal(q('#toggle').textContent,'Retry')
  const old=ev,prev=p;q('#toggle').click();assert.notEqual(prev,p);ev.onReady({target:p});assert.equal(p.id,id(29))
  old.onError({target:prev,data:150});state(1);state(0);await wait(370);assert.equal(call[1][0],id(30))
- fail(5);await wait(110);assert.match(title(),/Try Next/);assert.match(w.localStorage.getItem("synth-b6-events"),/Error 5/);q('#prev').click();assert.equal(call[1][0],id(29))
+ fail(5);await wait(110);assert.match(title(),/Try Next/);assert.match(w.localStorage.getItem("synth-b6-events"),/Error 5/);q('#prev').click();assert.equal(call[1][call[2]],id(29));assert.equal(call[2],11)
  fail(150);q('#back').click();await wait(120);assert(q('#now').hidden)
  console.log('Passed errors 100/101/150/5, bounded skips, duplicate events, Next, fresh retry, stale events, auto advance, Previous, Back')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())

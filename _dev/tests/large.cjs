@@ -67,7 +67,7 @@ class Peer extends EventEmitter{
   ev.onStateChange({target:p,data:0})
  }
  await wait(370);assert.equal(call[0][0],'00000000313')
- n=0;q('#prev').click();assert.equal(call[0][0],'00000000312')
+ n=0;q('#prev').click();assert.equal(call[0][0],'00000000301');assert.equal(call[1],11);assert.equal(call[0][11],'00000000312')
  q('#back').click();assert.match(q('section .active').textContent,/Song 312 /)
  q('input').value='Song 485 ';q('input').oninput();q('section button').click();ev.onReady({target:p});assert.equal(call[0][0],'00000000485')
  q('#back').click();q('#up').click();assert.match(q('section .active').textContent,/500 songs/)
