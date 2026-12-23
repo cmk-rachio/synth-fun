@@ -6,6 +6,8 @@ async function open(at){
  Object.defineProperty(w,'crypto',{value:require('crypto').webcrypto});w.TextEncoder=TextEncoder
  w.HTMLElement.prototype.scrollIntoView=()=>{}
  w.Date.now=()=>at
+ w.localStorage.setItem('synth-b3-state','Hidden · 45s · released')
+ w.localStorage.setItem('synth-voice-stage','Interrupted · Matching')
  w.localStorage.setItem('synth-display-name','Sam')
  if(state)w.localStorage.setItem(key,state)
  w.fetch=async()=>({ok:true,text:async()=>read('index.html')})
@@ -16,9 +18,17 @@ async function open(at){
 ;(async()=>{
  let {w,q,close}=await open(date-1)
  assert.equal(q('header small').textContent,process.env.SYNTH_BUILD);assert(!q('#card'))
- q('#parent').click()
+ assert.equal(w.getComputedStyle(q('header small')).display,'none')
+ assert(!q('#lastStatus'));assert(q('#hint').hidden);assert(!q('#tools'))
+ q('#parent').click();assert(!q('#diagnostics'))
  for(const key of '12341234')Array.from(w.document.querySelectorAll('#pad button')).find(b=>b.textContent===key).click()
  await new Promise(r=>setTimeout(r,350))
+ assert.equal(q('#buildLabel').textContent,process.env.SYNTH_BUILD)
+ assert.equal(q('#personalize').textContent,'Display name · Sam')
+ assert(!q('#tools').open);q('#tools summary').click();assert(q('#tools').open)
+ assert(q('#tools #playLog'));assert(q('#tools #liveLog'))
+ assert.match(q('#diagnostics').textContent,/Hidden · 45s/);assert.match(q('#diagnostics').textContent,/Interrupted · Matching/)
+ q('#tools summary').click()
  q('#christmas').click();q('#previewGift').click();assert.equal(q('#recipient').textContent,'Sam!')
  assert.equal(q('#signed').textContent,'Love, Mom & Dad')
  q('#unwrap').click();assert(!w.localStorage.getItem(key))

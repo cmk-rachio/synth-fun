@@ -23,7 +23,7 @@ Notes:
 Scan [auto-qr.png](auto-qr.png) to install [Synth Auto](https://cmk-rachio.github.io/synth-fun/auto.html).
 The original QR still opens the ordinary player.
 
-To release a player update, edit index.html and bump the synth-version meta tag (one uppercase letter and 1–3 digits). Keep the single inline player script, style and main element. The launcher checks index.html with a unique query at startup and when returning to an idle playlist. An asterisk after the version indicates a saved or bundled fallback. Playback still requires a connection. Launcher changes themselves may require a new installation.
+To release a player update, edit index.html and bump the synth-version meta tag (one uppercase letter and 1–3 digits). Keep the single inline player script, style and main element. The launcher checks index.html with a unique query at startup and when returning to an idle playlist. Open Parent to see the build number. An asterisk after the version indicates a saved or bundled fallback. Playback still requires a connection. Launcher changes themselves may require a new installation.
 
 ## Local requests (B13)
 
@@ -49,9 +49,9 @@ The Simulator uses a local copy of the installed launcher, browser storage and s
 
 ### Pair a test session
 
-1. In the local console choose Rabbit logs. On the R1 open Parent, enter the PIN and select Live logs.
+1. In the local console choose Rabbit logs. On the R1 open Parent, enter the PIN and select Troubleshooting → Live logs.
 2. Enter the nine digits in the Mac console within two minutes. Compare the six digits on both devices. Only approve matching codes.
 3. Leave the Mac tab open and play music on the R1. The console and terminal show new events only. Queue positions, player state, errors and recovery attempts come from Synth Auto. The stream has no access to YouTube ad decisions or system logs.
-4. Use Disconnect on the Mac or Parent → Stop live logs on the R1. The session ends automatically after four hours. Closing or replacing the creation can also end the session.
+4. Use Disconnect on the Mac or Parent → Troubleshooting → Stop live logs on the R1. The session ends automatically after four hours. Closing or replacing the creation can also end the session.
 
 PeerJS uses network signaling to establish a WebRTC data channel. The Mac server listens on loopback only. The receiver accepts playback events, never remote commands. The server keeps up to 2,000 events in memory. Clear view only clears the browser display. Stop the server to discard its buffer. Terminal scrollback and the R1's existing local playback log are separate. Avoid sharing the pairing code or using a shared Mac account during testing.

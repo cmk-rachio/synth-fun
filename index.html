@@ -1,6 +1,6 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B46"><title>Synth Fun • R1</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B47"><title>Synth Auto</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active,button:hover{background:#439aff;color:#100900}button:is(.active,:hover) *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
+*{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active{background:#439aff;color:#100900}button.active *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
 header{padding:5px 9px}header button{font:600 12px system-ui;padding:8px}
 #panel{height:100%;overflow:auto;padding:10px}
@@ -83,13 +83,36 @@ header{gap:4px}header small,header button{flex:none}
 #panel #listName,#panel #listUrl{width:100%;margin:6px 0 0;font-size:14px}
 #managed button{overflow-wrap:anywhere}
 #shelves #tabmix{flex:1.25}
-section.directory button{font-size:16px;gap:9px;padding:7px 10px}
-section.directory small{font:21px system-ui;width:25px;text-align:center}
-section.directory em{font-size:12px}
-#continueSong{border-bottom:1px solid #24436a}
-#continueSong:not(.active):not(:hover){background:#102039;color:#a7d4ff}
-#continueSong b{font-size:15px}
-section.directory b{white-space:normal;overflow-wrap:anywhere;line-height:19px}
+/* The installed launcher inserts its build marker next to the count. */
+header>small:not(#count),#count:empty{display:none}
+header{gap:5px;padding:5px 8px;flex:none}
+#brand.homeTitle{font-size:17px;font-weight:750;letter-spacing:-.4px;line-height:19px}
+#parent{background:#18212e;color:#b6cee8;padding:7px 9px}
+#searchRow input{background:#161e2b;color:white;border:1px solid #26364b;height:34px;padding:6px 9px}
+#searchRow input::placeholder{color:#a8b9cf}
+#searchRow #mic{height:34px}
+section button:not(.active):hover{box-shadow:inset 0 0 0 1px #395475}
+section:not(.directory) button.active{background:#5baaff;color:#041427}
+section:not(.directory) button.active small{color:#103363}
+section.directory{padding:1px 7px 6px;scroll-padding:2px 0}
+section.directory button{border-radius:11px;font-size:15px;gap:8px;padding:6px 8px;min-height:48px;margin-bottom:3px;background:#121a26;color:#f3f7ff}
+section.directory small{display:grid;place-items:center;flex:none;font:18px system-ui;width:28px;height:28px;border-radius:9px;color:#88c1ff;background:#203551}
+section.directory em{font-size:12px;color:#aec0d7;line-height:15px}
+section.directory b{white-space:normal;overflow-wrap:anywhere;line-height:18px}
+section.directory button.active{background:#5baaff;color:#041427}
+section.directory button.active em{color:#0b2e54}
+section.directory button.active small{background:#103363;color:white}
+section.directory button:focus-visible{outline:2px solid white;outline-offset:-2px}
+#continueSong{min-height:52px;background:#152d4c;box-shadow:inset 0 0 0 1px #365782}
+#continueSong.active{background:linear-gradient(115deg,#83caff,#519fff);box-shadow:none}
+#continueSong small{border-radius:50%;font-size:14px;padding-left:2px}
+#continueSong b{letter-spacing:-.3px}
+#panel details{margin:6px 0;background:#151c28;border-radius:8px;padding:0 7px}
+#panel summary{cursor:pointer;font-size:14px;padding:9px 2px;color:#b6daff}
+#panel details[open]{padding-bottom:5px}
+#panel .parentHead{display:flex;justify-content:space-between;align-items:center;padding:2px 0 6px}
+#panel .parentHead small{font:12px system-ui}
+#panel #diagnostics{overflow-wrap:anywhere;white-space:pre-line}
 #pairScreen{text-align:center;font-size:14px}
 #pairCode svg{display:block;width:min(100%,188px);height:auto;margin:4px auto;background:white}
 #reviewNames p{overflow-wrap:anywhere}
@@ -221,7 +244,7 @@ function showLists(){
  for(const [key,name,count] of [['mix',nickname?nickname+'’s mix':'My mix',tracks.length],['stars','Favorites',favorites.length],['recent','Recent',recents.length]])
   items.push({key,name,info:count+(count===1?' song':' songs')});
  choices=items.filter(x=>norm(x.name).includes(norm(input.value)));
- q('#count').textContent=nickname?'':choices.length+(choices.length===1?' list':' lists');
+ q('#count').textContent='';
  if(!input.value&&bookmark){
   const resume=resumeItem();
   if(resume){
@@ -238,7 +261,7 @@ function showLists(){
  choices.forEach((item,n)=>{
   const b=document.createElement('button');
   b.className=n===homeIndex?'active':'';
-  b.innerHTML='<small></small><span><b></b><em></em></span>'+'›';
+  b.innerHTML='<small aria-hidden=true></small><span><b></b><em></em></span>'+(item.key==='continue'?'':'›');
   b.querySelector('small').textContent=item.link?'♫':item.key==='stars'?'★':item.key==='recent'?'◷':'♪';
   b.querySelector('b').textContent=item.name;b.querySelector('em').textContent=item.info;
   if(item.key==='continue'){b.id='continueSong';b.querySelector('small').textContent='▶';b.title=item.info}
@@ -404,7 +427,7 @@ function showSongs(){
  browse.drawn=null;
  rows=filteredSongs();list.replaceChildren();
  q('#brand').textContent=linked.name;
- q('#count').textContent=browse.loading?'Loading…':rows.length+' / '+browse.songs.length;
+ q('#count').textContent=browse.loading?'Loading…':input.value?rows.length+' / '+browse.songs.length:String(rows.length);
  if(browse.loading){
   list.innerHTML='<div id=cueMount></div>';return
  }
@@ -762,7 +785,7 @@ function render(){
  rows=source.filter(t=>norm(t[1]+' '+t[2]+' '+(t[3]||albums[tracks.indexOf(t)]||'')).includes(norm(input.value)));
  i=Math.max(0,Math.min(i,rows.length-1));
  for(const k of ['mix','stars','recent'])q('#tab'+k).className=k===shelf?'chosen':'';
- q('#count').textContent=rows.length+' / '+source.length;
+ q('#count').textContent=input.value?rows.length+' / '+source.length:String(rows.length);
  list.replaceChildren();
  rows.forEach(([id,name,artist],j)=>{
  const btn=document.createElement('button');
@@ -778,7 +801,6 @@ let epoch=0,skipTimer,watchdog,ready=false,mode='',digits='',first='',lockTimer;
 function screen(which){
  dismissOffer();
  if(which!=='list')q('#hint').hidden=true;
- const status=q('#lastStatus');if(status)status.hidden=which!=='list';
  for(const el of [list,q('#shelves'),q('#searchRow'),q('header')])el.hidden=which!=='list';
  now.hidden=which!=='play';panel.hidden=which!=='parent';
 }
@@ -963,10 +985,6 @@ function feedback(text,code=''){
  const h=q('#hint');h.textContent=text;h.hidden=false
 }
 q('#hint').onclick=()=>proposal?acceptOffer():clearVoiceNote;
-try{
- const s=localStorage.getItem(stageKey);
- if(s)feedback('Last voice: '+s,s)
-}catch{}
 function phase(v,s){
  if(voice!==v)return;
  const order=['Starting','Mic open','Matching'];
@@ -993,14 +1011,14 @@ function finishVoice(error='',cancel=false){
  if(duck!==null&&v.player===player&&ready)setLevel(duck);
  duck=null;
  if(cancel||document.hidden){
-  if(document.hidden||error==='App hidden')feedback('Voice interrupted · app hidden','App hidden');
+  if(document.hidden||error==='App hidden')feedback('Try asking again','App hidden');
   else clearVoiceNote();
   return
  }
  if(error||!v.text){
   const reason=error||'No words returned';
   const status=reason+' · '+v.stage;
-  return feedback(status,status)
+  return feedback('I didn’t catch that. Try again.',status)
  }
  const text=v.text;
  const found=matchRequest(text);
@@ -1111,7 +1129,7 @@ async function startVoice(tap=false){
  q('#voiceDone').hidden=!tap;
  if(!Speech||!voiceOn){
   v.error=Speech?'Parent → Sound & voice':'Local voice unavailable';
-  promptVoice(v.error);holdTimer=setTimeout(releaseVoice,5000);return
+  promptVoice('Mic unavailable');holdTimer=setTimeout(releaseVoice,5000);return
  }
  promptVoice('Opening mic…');
  holdTimer=setTimeout(()=>{if(voice===v)finishVoice('Mic timed out')},12000);
@@ -1174,7 +1192,7 @@ function liveEvent(event,position=0){
  const s=live;
  if(!s?.approved)return;
  if(Date.now()>=s.expires||!s.conn.open)return endLive(s);
- try{s.conn.send({event,position,build:'B46',seq:++s.seq})}catch{endLive(s)}
+ try{s.conn.send({event,position,build:'B47',seq:++s.seq})}catch{endLive(s)}
 }
 function liveSetup(){
  if(live){endLive();return}
@@ -1663,7 +1681,23 @@ function premiumTest(){
 function menu(){
  premiumMove=null;
  arm();mode='menu';first=digits='';
- panel.innerHTML='<b>Parent</b><button class=hot id=findMusic>Search music · B46</button><button id=parentLists>Manage playlists</button><button id=liveLog>Live logs</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button><button id=christmas>Christmas welcome</button><button id=sound>Sound &amp; voice</button><button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=personalize>Display name</button><button id=playLog>Playback log</button><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a><button id=change>Change PIN</button><button id=done>Back to music</button>';
+ panel.innerHTML='<div class=parentHead><b>Parent</b><small id=buildLabel></small></div>'+
+  '<button class=hot id=parentLists>Manage playlists</button><button id=findMusic>Search music</button>'+
+  '<button id=sound>Sound &amp; voice</button><button id=personalize>Display name</button><button id=christmas>Christmas welcome</button>'+
+  '<button id=change>Change PIN</button><button id=done>Back to music</button>'+
+  '<details id=tools><summary>Troubleshooting</summary><p id=diagnostics></p><button id=playLog>Playback log</button><button id=liveLog>Live logs</button>'+
+  '<button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button></details>'+
+  '<details><summary>YouTube account</summary><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a></details>';
+ q('#buildLabel').textContent=q('header small:not(#count)')?.textContent||'B47';
+ q('#personalize').textContent=nickname?'Display name · '+nickname:'Set display name';
+ q('#tools').open=!!live?.approved;
+ try{
+  const last=localStorage.getItem(lastKey),speech=localStorage.getItem(stageKey);
+  q('#diagnostics').textContent=[last&&'Last playback · '+last,speech&&'Last voice · '+speech].filter(Boolean).join('\n')
+ }catch{}
+ for(const details of panel.querySelectorAll('details'))details.ontoggle=()=>{
+  if(details.open&&mode==='menu'){arm();details.scrollIntoView({block:'start'})}
+ };
  q('#direct').href='https://www.youtube.com/watch?v='+(rows[i]||tracks[0])[0]+'&list=PLHgLw6adGScc';
  for(const a of panel.querySelectorAll('a'))a.onclick=()=>setTimeout(closePanel,0);
  panel.scrollTop=0;q('#compareBtn').onclick=compare;
@@ -1726,17 +1760,6 @@ function markPlaying(){
  }
  note('Playing');stayAwake()
 }
-try{
- const last=localStorage.getItem(lastKey);
- if(last){
-  const status=document.createElement('button');
-  status.style.cssText='font:11px system-ui;padding:4px;color:#a7d4ff;margin:0 6px 4px';
-  status.textContent='Last: '+last+' ×';
-  status.onclick=()=>{status.remove();try{localStorage.removeItem(lastKey)}catch{}};
-  q('#searchRow').before(status);
-  status.id='lastStatus'
- }
-}catch{}
 addEventListener('pagehide',()=>{if(playing)stopAwake('Page left')});
 addEventListener('error',e=>{if(e.message&&playing){note('Script error');liveEvent('Script error',i+1)}});
 function label(s){msg.textContent=s}
@@ -1795,7 +1818,7 @@ function openTrack(j,skipping=false,direction=1,offset=0){
   render();window.open('https://music.youtube.com/watch?v='+rows[i][0]+'&list=PLHgLw6adGScc','_blank','noopener');return
  }
  q('#next').hidden=q('#prev').hidden=!!testPlayback?.tap;
- q('#lastStatus')?.remove?.();screen('play');clearTimeout(skipTimer);label(rows[i][1]);
+ screen('play');clearTimeout(skipTimer);label(rows[i][1]);
  if(ready){
   const ids=player.getPlaylist?.();
   if(browse?.snapshot){
@@ -1976,14 +1999,13 @@ function bindPlayer(prepare=false){
    // the following slot without creating another playlist request.
    i=failed;job.failed=true;job.direct=false;job.failures=(job.failures||0)+1;
    retrySong=failed;toggle.textContent='Retry';
-   const reason=({100:'Missing/private',101:'Embed blocked',150:'Embed blocked',2:'Invalid request',5:'Player error'})[e.data]||'Player error';
    const next=availableFrom(failed+1);
    // Allow ten advances, so a playable eleventh track can still start.
    if(![100,101,150,2].includes(e.data)||job.failures>maxAutoSkips||next>=rows.length){
     trace(next>=rows.length?'No next track':job.failures>maxAutoSkips?'Skip limit reached':'Manual retry',failed);
-    label(reason+' ('+e.data+') · Next or Back');return
+    label('Can’t play this song · Try Next');return
    }
-   label('YT '+e.data+' · Skipping…');
+   label('Skipping to the next song…');
    skipTimer=setTimeout(()=>{
     if(epoch!==token||browse!==job||!job.failed||i!==failed||document.hidden)return;
     const target=restricted?job.positions.indexOf(next):-1;
@@ -2008,9 +2030,9 @@ function bindPlayer(prepare=false){
    },1100);
    return
   }
-  if(![2,5,100,101,150].includes(e.data)){label('YouTube error '+e.data);return}
+  if(![2,5,100,101,150].includes(e.data)){label('Can’t play this song · Try Next');return}
   const failed=indexOfPlayer(e.target);i=failed;
-  if(failed+1>=rows.length){label(linked?'Unavailable · check playlist access':'Unavailable · end of queue');return}
+  if(failed+1>=rows.length){label('No more songs · Go back');return}
   label('Unavailable · skipping…');
   skipTimer=setTimeout(()=>{
    if(epoch===token&&indexOfPlayer(e.target)===failed&&!document.hidden)openTrack(failed+1)

@@ -41,13 +41,13 @@ store['synth9-limit']='35'
  for(let k=19;k<28;k++){
   fail(100);await wait(35);assert.equal(call[1][0],id(k+1))
  }
- fail(101);await wait(110);assert.match(title(),/101/);assert.equal(call[1][0],id(28))
+ fail(101);await wait(110);assert.match(title(),/Try Next/);assert.doesNotMatch(title(),/101/);assert.match(w.localStorage.getItem("synth-b6-events"),/Error 101/);assert.equal(call[1][0],id(28))
  assert.match(w.localStorage.getItem('synth-b6-events'),/Skip limit reached/)
  q('#next').click();assert.equal(call[1][0],id(29));state(0);assert.equal(call[1][0],id(29))
  await wait(110);assert.equal(q('#toggle').textContent,'Play');fail(5);assert.equal(q('#toggle').textContent,'Retry')
  const old=ev,prev=p;q('#toggle').click();assert.notEqual(prev,p);ev.onReady({target:p});assert.equal(p.id,id(29))
  old.onError({target:prev,data:150});state(1);state(0);await wait(370);assert.equal(call[1][0],id(30))
- fail(5);await wait(110);assert.match(title(),/Player error/);q('#prev').click();assert.equal(call[1][0],id(29))
+ fail(5);await wait(110);assert.match(title(),/Try Next/);assert.match(w.localStorage.getItem("synth-b6-events"),/Error 5/);q('#prev').click();assert.equal(call[1][0],id(29))
  fail(150);q('#back').click();await wait(120);assert(q('#now').hidden)
  console.log('Passed errors 100/101/150/5, bounded skips, duplicate events, Next, fresh retry, stale events, auto advance, Previous, Back')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())
