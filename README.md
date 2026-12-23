@@ -19,8 +19,9 @@ Notes:
 - Playlist id `PLHgLw6adGScc` in the source resolves on YouTube to a playlist titled "synth fun" with 15 videos whose IDs match all 15 tracks. Left as-is.
 - Track 1, "California Soul (Diplo Remix)" (QLrRIo26tLY), returned YouTube embed error 150 ("video unavailable") in a local test; track 2 played normally. Left as-is.
 
-## Synth Auto
-Scan [auto-qr.png](auto-qr.png) to install [Synth Auto](https://cmk-rachio.github.io/synth-fun/auto.html).
+## Music Player
+Scan [music-player-qr.png](music-player-qr.png) for [Music Player](https://cmk-rachio.github.io/synth-fun/auto.html). The QR encodes the compact JSON from music-player.json. The blue icon is music-note.png.
+The earlier Synth Auto card (auto-qr.png) uses the same launcher address. Keep the existing card until you verify your playlists and Parent settings on the device.
 The original QR still opens the ordinary player.
 
 To release a player update, edit index.html and bump the synth-version meta tag (one uppercase letter and 1–3 digits). Keep the single inline player script, style and main element. The launcher checks index.html with a unique query at startup and when returning to an idle playlist. Open Parent to see the build number. An asterisk after the version indicates a saved or bundled fallback. Playback still requires a connection. Launcher changes themselves may require a new installation.

@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=240,initial-scale=1,user-scalable=no">
-<title>Synth Auto</title>
+<title>Music Player</title>
 <style>body{margin:0;background:#090909;color:#8bf5ac;font:15px system-ui;display:grid;place-items:center;height:100vh}</style>
 <body>Checking for updates…
 <script>
@@ -30,7 +30,7 @@
   function mount({html,doc,version}, offline) {
     // Clear old document listeners, keeping R1 controls in the top-level window.
     document.open();
-    document.write('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=240,initial-scale=1,user-scalable=no"><title>Synth Auto</title><body></body></html>');
+    document.write('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=240,initial-scale=1,user-scalable=no"><title>Music Player</title><body></body></html>');
     document.close();
     document.head.append(doc.querySelector('style'));
     document.body.append(doc.querySelector('main'));
