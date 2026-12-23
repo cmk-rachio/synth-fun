@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B50"><title>Music Player</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B51"><title>Music Player</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active{background:#439aff;color:#100900}button.active *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -510,7 +510,9 @@ function checkSilentStart(p,pos,offset=0){
 // Let YouTube advance naturally. Start each long-list queue at the selection
 // so unrelated earlier entries cannot change its starting index.
 let boundaryPoll,advanceTimer;
+let finishingSong=null;
 function stopBoundary(){
+ finishingSong=null;
  cancelSilence();
  clearInterval(boundaryPoll);clearTimeout(advanceTimer);
  boundaryPoll=advanceTimer=null
@@ -1213,7 +1215,7 @@ function liveEvent(event,position=0){
  const s=live;
  if(!s?.approved)return;
  if(Date.now()>=s.expires||!s.conn.open)return endLive(s);
- try{s.conn.send({event,position,build:'B50',seq:++s.seq})}catch{endLive(s)}
+ try{s.conn.send({event,position,build:'B51',seq:++s.seq})}catch{endLive(s)}
 }
 function liveSetup(){
  if(live){endLive();return}
@@ -1721,7 +1723,7 @@ function menu(){
   '<details id=tools><summary>Troubleshooting</summary><p id=diagnostics></p><button id=playLog>Playback log</button><button id=liveLog>Live logs</button>'+
   '<button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button></details>'+
   '<details><summary>YouTube account</summary><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a></details>';
- q('#buildLabel').textContent=q('header small:not(#count)')?.textContent||'B50';
+ q('#buildLabel').textContent=q('header small:not(#count)')?.textContent||'B51';
  q('#personalize').textContent=nickname?'Display name · '+nickname:'Set display name';
  q('#tools').open=!!live?.approved;
  try{
@@ -1974,6 +1976,7 @@ function bindPlayer(prepare=false){
   }
   if(retrySong!==null)return;
   const n=indexOfPlayer(e.target,e.data===1);
+  if(finishingSong&&(e.data===2||(e.data===1&&n!==finishingSong.pos)))finishingSong=null;
   if(e.data===0&&saveTimer!=null){
    stopSaving();
    if(bookmark?.id===rows[i]?.[0]&&!testPlayback&&!nativeQueue){
@@ -2108,6 +2111,32 @@ function stepBlock(d){
  trace(action+' new queue',(next+rows.length)%rows.length);
  openTrack(next,false,d,0,true)
 }
+// Seek only on an explicit Next tap during active playback. Leave the
+// player and queue intact so ordinary ENDED and boundary handling run.
+function finishSong(){
+ if(!ready||testPlayback||retrySong!==null||browse?.failed||advanceTimer!=null||
+    (browse?.snapshot&&!browse.started)||typeof player.seekTo!=='function')return false;
+ const playingNow=player.getPlayerState?.()===1;
+ const pos=indexOfPlayer(player,playingNow);
+ if(finishingSong&&finishingSong.pos===pos){
+  // Ignore a double tap. A deliberate retry uses the direct jump.
+  if(Date.now()-finishingSong.at<2000)return true;
+  trace('Next direct retry',pos);return false
+ }
+ if(!playingNow||pos!==i)return false;
+ const next=browse?.snapshot?availableFrom(pos+1):pos+1;
+ if(next>=rows.length)return false; // preserve manual wraparound
+ try{
+  const duration=player.getDuration?.(),time=player.getCurrentTime?.();
+  if(!Number.isFinite(duration)||duration<=1||!Number.isFinite(time)||time<0)return false;
+  finishingSong={pos,at:Date.now()};
+  if(time<duration-1){
+   trace('Next seek to end',pos);
+   player.seekTo(duration-1,true)
+  }else trace('Next near end',pos);
+  return true
+ }catch{trace('Seek failed',pos);return false}
+}
 function step(d,source='Key'){
  if(!now.hidden)liveEvent(d>0?'Next':'Previous',i+1);
  dismissOffer();
@@ -2120,6 +2149,8 @@ function step(d,source='Key'){
  }
  if(now.hidden){i=(i+d+rows.length)%rows.length;if(linked)songWindow(true);else render();return}
  if(toggle.disabled)return;
+ if(source==='Tap'&&d>0&&finishSong())return;
+ finishingSong=null;
  if(linked){
   if(!ready)return;
   clearTimeout(skipTimer);clearRetry();

@@ -34,7 +34,27 @@ store['synth9-limit']='35'
  q('#prev').click();assert.equal(n,2);state(1)
  assert.deepEqual(jumps,[3,2]);assert.equal(loads.length,1)
  assert.match(w.localStorage.getItem('synth-b6-events'),/Next in queue 4\/12/)
- n=11;state(1);state(0);q('#next').click();state(1);await wait(400)
+ let seeks=[]
+ p.getDuration=()=>181.5;p.getCurrentTime=()=>20
+ p.seekTo=(t,a)=>seeks.push([t,a])
+ q('#next').click();q('#next').click()
+ assert.deepEqual(seeks,[[180.5,true]]);assert.equal(n,2);assert.equal(loads.length,1)
+ assert.match(w.localStorage.getItem('synth-b6-events'),/Next seek to end/)
+ state(0);n=3;state(1);assert.equal(q('#msg').textContent,'Title 3')
+ q('#prev').click();assert.equal(n,2);state(1)
+ q('#next').click();const clock=w.Date.now;w.Date.now=()=>clock()+2100
+ q('#next').click();w.Date.now=clock;assert.equal(n,3);state(1)
+ p.getCurrentTime=()=>181;q('#next').click();assert.equal(seeks.length,2);assert.equal(n,3)
+ state(0);n=4;state(1);p.getCurrentTime=()=>20
+ p.seekTo=()=>{throw Error('unsupported')};q('#next').click();assert.equal(n,5);state(1)
+ p.seekTo=(t,a)=>seeks.push([t,a])
+ state(2);q('#next').click();assert.equal(n,6);assert.equal(seeks.length,2)
+ n=11;state(1);q('#next').click();assert.equal(seeks.length,3);assert.equal(loads.length,1)
+ state(0);state(0);await wait(400);state(1)
+ assert.equal(n,0);assert.deepEqual(loads,['00000000000','00000000012'])
+ q('#prev').click();state(1);assert.equal(n,11)
+ loads=loads.slice(-1)
+ state(0);q('#next').click();state(1);await wait(400)
  assert.equal(n,0);assert.deepEqual(loads,['00000000000','00000000012'])
  q('#prev').click();assert.equal(n,11);state(1);assert.equal(ids[11],'00000000011')
  q('#prev').click();assert.equal(n,10);state(1);assert.equal(loads.length,3)
