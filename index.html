@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B47"><title>Synth Auto</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=240, initial-scale=1.0, user-scalable=no"><meta name="synth-version" content="B48"><title>Synth Auto</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171719;color:white;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh}main{background:#090909;width:min(100vw,360px);height:min(100vh,480px);height:min(100dvh,480px);display:flex;flex-direction:column;overflow:auto}header,footer{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}header{font-weight:800;font-size:22px;letter-spacing:-1px}small{font:12px monospace;color:#99ccff;letter-spacing:0}button,input{font:inherit;color:inherit;border:0;background:#222;border-radius:9px;padding:9px;cursor:pointer}input{width:calc(100% - 20px);margin:0 10px 6px}section{overflow:auto;flex:1}section button{width:100%;display:flex;align-items:center;text-align:left;gap:10px;background:none;padding:8px 12px;border-radius:0}span{min-width:0;flex:1}b,em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}em{font:13px system-ui;color:#bbb}button.active{background:#439aff;color:#100900}button.active *{color:inherit}iframe{width:100%;min-width:200px;height:calc(100% - 44px);min-height:200px;border:0}footer{height:44px;padding:3px;gap:4px}footer button{flex:1;font-size:13px;padding:8px 4px}#now{height:100%}p{margin:12px} [hidden]{display:none}
 
@@ -52,15 +52,28 @@ header{gap:4px}header small,header button{flex:none}
 #meterFill{height:100%;width:0;background:#439aff}
 #panel #micResult{color:#a7d4ff;font-size:13px;min-height:20px}
 #msg.offer,#hint{background:#163753;color:#dbeeff;cursor:pointer}
-#panel.holiday{padding:0;background:linear-gradient(#0d2933,#08202b);overflow:auto}
-#card{min-height:278px;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fffbeb}
-#card svg{width:100%;height:83px;flex:none}
-#card h1{font-size:21px;line-height:25px;letter-spacing:-.8px;margin:3px 0 0;font-weight:800}
-#card strong{display:block;color:#ffcf72;font-size:28px;line-height:31px;letter-spacing:-1px;overflow-wrap:anywhere;max-width:220px}
-#card #letter{font-size:14px;line-height:18px;margin:6px 12px;color:#fff9e9;max-width:210px}
-#card #signed{font-size:13px;line-height:17px;color:#94e4d0;font-weight:600;margin:0 0 8px}
-#card #unwrap{width:calc(100% - 36px);height:39px;flex:none;border-radius:20px;background:#ffc765;color:#132632;text-align:center;font-size:16px;font-weight:800;margin:auto 0 10px}
+#panel.holiday{padding:0;background:linear-gradient(#0d2933 28%,#08202b);overflow:auto}
+#card{min-height:100%;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fffbeb}
+#card svg{width:100%;height:clamp(72px,29vh,116px);flex:none;display:block;overflow:hidden}
+#card h1{font-size:21px;line-height:24px;letter-spacing:-.65px;margin:auto 0 0;font-weight:800}
+#card strong{display:block;color:#ffcf72;font-size:28px;line-height:31px;letter-spacing:-1px;overflow-wrap:anywhere;max-width:94%}
+#card strong.longName{font-size:21px;line-height:25px}
+#card #letter{font-size:14px;line-height:18px;margin:6px 4px;color:#fff9e9}
+#card #signed{font-size:13px;line-height:18px;color:#94e4d0;font-weight:600;margin:0 0 8px}
+#signed::after{content:' ♥';color:#ff8b7d}
+#card #unwrap{width:calc(100% - 36px);height:40px;flex:none;border-radius:20px;background:#ffc765;color:#132632;text-align:center;font-size:16px;font-weight:800;margin:auto 0 10px}
 #card #unwrap:active{background:#fff1cb}
+#unwrap::after{content:'▶';font-size:12px;margin-left:8px}
+#card .snow{pointer-events:none;animation:snowfall 9s linear infinite;opacity:.78}
+#card .nearSnow{animation-duration:5s;animation-delay:-2s;opacity:.94}
+@keyframes snowfall{0%{transform:translate(0,-83px)}45%{transform:translate(4px,-46px)}100%{transform:translate(0,0)}}
+@media(prefers-reduced-motion:reduce){#card .snow{animation:none}}
+#greeting:not([hidden]){background:radial-gradient(ellipse at 50% 10%,#154963,#071624 68%);padding:8px}
+#greeting #hello{font-size:24px;letter-spacing:-.7px;color:#fff4d8}
+#greeting #voicePrompt{margin:5px 0 10px;color:#d0eaff}
+#greeting #speechState{font:600 12px/16px system-ui;color:#99ead9;letter-spacing:0}
+#greeting #wave i{background:#6bdcca}
+#greeting #wave i:nth-child(3){background:#ffcd75}
 #panel #giftDate{font-size:13px;color:#9ce7d6}
 #panel #musicQuery{width:100%;margin:4px 0;font-size:14px}#panel #musicGo[hidden]{display:none}
 #panel.finder:not([hidden]){display:flex;flex-direction:column;padding:5px 8px;overflow:hidden}
@@ -1192,7 +1205,7 @@ function liveEvent(event,position=0){
  const s=live;
  if(!s?.approved)return;
  if(Date.now()>=s.expires||!s.conn.open)return endLive(s);
- try{s.conn.send({event,position,build:'B47',seq:++s.seq})}catch{endLive(s)}
+ try{s.conn.send({event,position,build:'B48',seq:++s.seq})}catch{endLive(s)}
 }
 function liveSetup(){
  if(live){endLive();return}
@@ -1353,20 +1366,20 @@ async function runProbe(){
  }
 }
 addEventListener('pagehide',()=>stopProbe());
-const giftKey='synth-holiday-2026';
+const giftKey='synth-holiday-2026',giftTime=Date.UTC(2026,11,25,7); // Midnight in Denver
 function giftState(){
  try{return localStorage.getItem(giftKey)||'off'}catch{return 'off'}
 }
 function giftSettings(){
  arm();mode='giftSettings';
- const state=giftState();
+ const state=giftState(),due=Date.now()>=giftTime;
  panel.innerHTML='<b>Christmas welcome</b><p id="giftDate"></p><p id="giftInfo"></p><button id="previewGift">Preview welcome</button><button id="armGift" class="hot"></button><button id="leaveGift">Back to music</button>';
  panel.scrollTop=0;
- q('#giftDate').textContent=state==='armed'?'Scheduled · Dec 25, 2026':state==='opened'?'Already opened':'Not scheduled';
- q('#giftInfo').textContent=nickname?'For '+nickname+'. First open on or after Dec 25 (Denver time). Preview anytime.':'Set a display name in Parent first.';
+ q('#giftDate').textContent=state==='armed'?(due?'Ready for the next open':'Scheduled · Dec 25, 2026'):state==='opened'?'Already opened':'Not scheduled';
+ q('#giftInfo').textContent=nickname?'For '+nickname+'. Opens once from Dec 25 (Denver time). Preview won’t use it up.':'Set a display name in Parent to schedule.';
  q('#previewGift').onclick=()=>showGift(true);
  const action=q('#armGift');
- action.textContent=state==='armed'?'Cancel schedule':state==='opened'?'Show again on next open':'Schedule for Dec 25';
+ action.textContent=state==='armed'?'Cancel schedule':due?'Show on next open':'Schedule for Dec 25';
  action.disabled=!nickname&&state!=='armed';
  action.onclick=()=>{
   try{localStorage.setItem(giftKey,state==='armed'?'off':'armed');giftSettings()}
@@ -1401,27 +1414,39 @@ function showGift(preview){
  <rect x="139" y="55" width="19" height="14" rx="1" fill="#ff6554"/><path stroke="#ffdf82" stroke-width="3" d="M148 54V69M138 58H159"/>
  <g fill="#fae69e"><path d="M74 21v15a4 3 0 1 0 2 3V27l10-3v9a4 3 0 1 0 2 3V17Z"/><path d="M160 20v13a4 3 0 1 0 2 3V24l6 2v-4Z"/></g>
  <use href="#spark" x="52" y="12"/><use href="#spark" x="146" y="13"/><use href="#spark" x="20" y="20"/>
- <path stroke="#def9f3" stroke-width="2.5" stroke-linecap="round" d="M9 8h0M32 15h0M59 27h0M70 9h0M101 12h0M94 30h0M175 9h0M181 22h0M217 12h0M230 6h0M211 38h0M65 49h0M33 53h0M158 45h0M193 50h0"/>
+ <g stroke="#f0fffe" stroke-linecap="round" fill="none">
+  <g class="snow" stroke-width="1.7">
+   <path id="fineSnow" d="M9 8h0M32 15h0M59 27h0M70 9h0M101 12h0M94 30h0M175 9h0M181 22h0M217 12h0M230 6h0M211 38h0M65 49h0M33 53h0M158 45h0M193 50h0M46 69h0M147 74h0M228 58h0M118 48h0M8 40h0"/>
+   <use href="#fineSnow" y="83"/>
+  </g>
+  <g class="snow nearSnow" stroke-width="2.8">
+   <path id="softSnow" d="M12 29h0M47 7h0M75 58h0M89 21h0M137 35h0M161 8h0M197 66h0M209 42h0M229 19h0M28 75h0"/>
+   <use href="#softSnow" y="83"/>
+  </g>
+ </g>
  </svg>
  <h1>Merry Christmas<span id="comma"></span></h1><strong id="recipient"></strong>
- <p id="letter">You pick the song.<br>Save us a dance!</p>
+ <p id="letter">Your music. Your playlists.<br>Your very own music player.</p>
  <p id="signed">Love, Mom &amp; Dad</p>
- <button id="unwrap">Let’s play!　▶</button></div>`;
+ <button id="unwrap">Let’s play!</button></div>`;
  panel.scrollTop=0;
  q('#comma').textContent=nickname?',':'!';
  q('#recipient').textContent=nickname?nickname+'!':'';
+ q('#recipient').classList.toggle('longName',nickname.length>9);
  q('#unwrap').onclick=()=>{
   panel.classList.remove('holiday');
-  if(preview)return giftSettings();
+  if(preview){ignoreUntil=Date.now()+600;return giftSettings()}
   try{localStorage.setItem(giftKey,'opened')}catch{}
   ignoreUntil=Date.now()+600;
+  directoryQuery=input.value='';homeIndex=0;lastChoice=null;
+  leaveSongs();shelf='home';i=0;
   closePanel()
  };
  if(preview)arm()
 }
 function checkGift(){
  if(document.hidden||!panel.hidden||!now.hidden||voice||giftState()!=='armed'||!nickname)return;
- if(Date.now()>=Date.UTC(2026,11,25,7))showGift(false)
+ if(Date.now()>=giftTime)showGift(false)
 }
 document.addEventListener('visibilitychange',checkGift);
 addEventListener('pageshow',checkGift);
@@ -1688,7 +1713,7 @@ function menu(){
   '<details id=tools><summary>Troubleshooting</summary><p id=diagnostics></p><button id=playLog>Playback log</button><button id=liveLog>Live logs</button>'+
   '<button id=micTest>Microphone check</button><button id=compareBtn>Playback test</button><button id=premiumTest>Premium test</button><button id=catalogTest>Music catalog test</button></details>'+
   '<details><summary>YouTube account</summary><p>Opens YouTube outside this player. Use your profile to switch accounts or sign out. Full account access may remain on this device.</p><a id=direct class=hot rel="noreferrer noopener" target="_blank">Play on YouTube ↗</a><a href="https://www.youtube.com/" target="_blank" rel="noreferrer noopener">Open YouTube home ↗</a></details>';
- q('#buildLabel').textContent=q('header small:not(#count)')?.textContent||'B47';
+ q('#buildLabel').textContent=q('header small:not(#count)')?.textContent||'B48';
  q('#personalize').textContent=nickname?'Display name · '+nickname:'Set display name';
  q('#tools').open=!!live?.approved;
  try{
@@ -2107,7 +2132,7 @@ toggle.onclick=()=>{
  }
  player.playVideo()
 };
-function select(){if(mode==='finder'&&searchSession)return searchSession.choose();if(proposal)return acceptOffer();if(!panel.hidden)return;if(!now.hidden)return toggle.click();if(shelf==='home')chooseList(homeIndex);else openTrack(i)}
+function select(){if(mode==='giftOpen'||mode==='giftPreview')return q('#unwrap').click();if(mode==='finder'&&searchSession)return searchSession.choose();if(proposal)return acceptOffer();if(!panel.hidden)return;if(!now.hidden)return toggle.click();if(shelf==='home')chooseList(homeIndex);else openTrack(i)}
 addEventListener('scrollDown',()=>wheel(-1));addEventListener('scrollUp',()=>wheel(1));
 let sideAt=0;addEventListener('sideClick',()=>{const t=Date.now();if(voice||holding||t<ignoreUntil||t-sideAt<250)return;sideAt=t;select()});
 addEventListener('keydown',e=>{
